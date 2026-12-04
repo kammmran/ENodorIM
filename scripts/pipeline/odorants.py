@@ -6,10 +6,13 @@ Odorants are identified by InChIKey, so stereoisomers stay separate
 from __future__ import annotations
 
 import ast
+import re
 import urllib.parse
 
 import pandas as pd
 from rdkit import Chem, RDLogger
+from rdkit.Chem import rdDepictor
+from rdkit.Chem.Draw import rdMolDraw2D
 
 from .paths import PYRFUME_DIR
 from .sources import cached_json
@@ -84,6 +87,32 @@ def pubchem_by_inchikey(ik: str) -> dict | None:
 def inchikey(smiles: str) -> str | None:
     m = Chem.MolFromSmiles(smiles) if isinstance(smiles, str) else None
     return Chem.MolToInchiKey(m) if m else None
+
+
+def depict_svg(smiles: str | None, width: int = 160, height: int = 110) -> str | None:
+    """Pre-render a clean monochrome currentColor 2D skeletal SVG so the browser
+    never has to download 7 MB of RDKit WebAssembly on initial page load."""
+    if not isinstance(smiles, str) or not smiles.strip():
+        return None
+    mol = Chem.MolFromSmiles(smiles)
+    if mol is None:
+        return None
+    rdDepictor.Compute2DCoords(mol)
+    drawer = rdMolDraw2D.MolDraw2DSVG(width, height)
+    opts = drawer.drawOptions()
+    opts.clearBackground = False
+    opts.bondLineWidth = 1.25
+    opts.padding = 0.06
+    opts.minFontSize = 10
+    opts.useBWAtomPalette()
+    drawer.DrawMolecule(mol)
+    drawer.FinishDrawing()
+    raw = drawer.GetDrawingText()
+    raw = re.sub(r"<\?xml[^>]*\?>\s*", "", raw)
+    raw = re.sub(r"<!--[^>]*-->\s*", "", raw)
+    raw = re.sub(r"#[0-9A-Fa-f]{6}", "currentColor", raw)
+    raw = re.sub(r"width='\d+px' height='\d+px'", "width='100%' height='100%'", raw)
+    return raw.strip()
 
 
 # --- odor descriptors -------------------------------------------------------

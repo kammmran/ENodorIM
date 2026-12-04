@@ -69,7 +69,7 @@ function readTheme(): Theme {
 
 export const useStore = create<UIState>((set) => ({
   odorantId: "androstenone",
-  logConc: -4,
+  logConc: -5,
   sniffRegime: "rest",
   waveform: "step",
   receptorContext: "in_vivo",

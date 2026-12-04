@@ -126,6 +126,8 @@ export interface Odorant {
   stereo_alternatives_in_m2or: { inchikey: string; name: string; n_tested: number }[];
   cid: number | null;
   smiles: string | null;
+  /** Pre-rendered monochrome 2D skeletal SVG so initial page load skips 7 MB RDKit WASM. */
+  svg?: string | null;
   formula: string | null;
   mw: number | null;
   iupac: string | null;

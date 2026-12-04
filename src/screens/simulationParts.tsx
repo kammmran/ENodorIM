@@ -273,19 +273,24 @@ export function StageView({ sim, odorantId, profile, compact = false }: { sim: S
         <h2>{stage.label}</h2>
         <span className="tiny muted">{odorant.name} · {formatConc(sim.conc)}</span>
       </div>
-      {stage.id === "perception" && !compact ? (
-        <div className="perception-split">
-          {scene}
-          <div>
-            <PerceptPanel odorant={odorant} sim={sim} profile={profile} />
+      <div className="scene-canvas">
+        {stage.id === "perception" && !compact ? (
+          <div className="perception-split">
+            {scene}
+            <div>
+              <PerceptPanel odorant={odorant} sim={sim} profile={profile} />
+            </div>
           </div>
-        </div>
-      ) : (
-        scene
-      )}
+        ) : (
+          scene
+        )}
+      </div>
+      {!compact && <Scrubber />}
       <div className="caption">
-        <p>{text.caption}</p>
-        <p className="timescale">{text.timescale}</p>
+        <div className="caption-row">
+          <p>{text.caption}</p>
+          <span className="timescale">{text.timescale}</span>
+        </div>
         {!compact && (
           <details className="more">
             <summary>Details and sources</summary>

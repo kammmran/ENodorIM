@@ -222,6 +222,7 @@ def main(refresh: bool = False) -> None:
             stereo_alternatives_in_m2or=[dict(inchikey=k, name=mols.at[k, "name"], n_tested=tested_count.get(k, 0))
                                          for k in alternatives if k != m2or_ik],
             cid=cid, smiles=smiles,
+            svg=odorants.depict_svg(smiles),
             formula=pc.get("MolecularFormula") if pc else None, mw=float(pc["MolecularWeight"]) if pc else None,
             iupac=pc.get("IUPACName") if pc else None,
             physics=phys_builder.for_odorant(cid, ik, smiles),

@@ -23,8 +23,8 @@ propionic acid  [XBDQKXXYIPTUBI-UHFFFAOYSA-N]
    claim OR51E2: CONFIRMED agonist
 
 muscone (racemic)  [ALHUZKCOMYUFRB-UHFFFAOYSA-N]
-   other stereo form in M2OR: ALHUZKCOMYUFRB-HNNXBMFYSA-N  tested on 1, agonists: OR5AN1 (ec50, EC50 11.3 µM)
    other stereo form in M2OR: ALHUZKCOMYUFRB-OAHLLOKOSA-N  tested on 1, agonists: OR5AN1 (ec50, EC50 13.3 µM)
+   other stereo form in M2OR: ALHUZKCOMYUFRB-HNNXBMFYSA-N  tested on 1, agonists: OR5AN1 (ec50, EC50 11.3 µM)
    tested on 394 receptors, 3 agonists
      + OR1A1     secondaryScreening                                     10.1016/j.jsb.2007.04.013; 10.1523/jneurosci.3259-15.2016
      + OR5A2     ec50                EC50 5.62 µM                       10.1016/j.neuron.2013.10.021; 10.1093/chemse/bjaa007; 10.152

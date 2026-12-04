@@ -1,16 +1,18 @@
-import { useEffect, useState } from "react";
+import { Suspense, lazy, useEffect, useState } from "react";
 import { DataContext, loadData, type AppData } from "./data/load";
 import { useRoute, type Route } from "./state/router";
-import { DrawScreen } from "./screens/DrawScreen";
-import { HowItWorks } from "./screens/HowItWorks";
-import { BenchmarkScreen } from "./screens/BenchmarkScreen";
-import { MixtureScreen } from "./screens/MixtureScreen";
-import { OdorantExplorer } from "./screens/OdorantExplorer";
-import { ReceptorExplorer } from "./screens/ReceptorExplorer";
 import { SimulationScreen } from "./screens/SimulationScreen";
 import { StartScreen } from "./screens/StartScreen";
 import { ThemeToggle } from "./ui/Controls";
 import { useApplyShareLink } from "./ui/ShareLink";
+
+// Lazy-load secondary screens so Start and Simulate download minimal initial JS.
+const DrawScreen = lazy(() => import("./screens/DrawScreen").then((m) => ({ default: m.DrawScreen })));
+const HowItWorks = lazy(() => import("./screens/HowItWorks").then((m) => ({ default: m.HowItWorks })));
+const BenchmarkScreen = lazy(() => import("./screens/BenchmarkScreen").then((m) => ({ default: m.BenchmarkScreen })));
+const MixtureScreen = lazy(() => import("./screens/MixtureScreen").then((m) => ({ default: m.MixtureScreen })));
+const OdorantExplorer = lazy(() => import("./screens/OdorantExplorer").then((m) => ({ default: m.OdorantExplorer })));
+const ReceptorExplorer = lazy(() => import("./screens/ReceptorExplorer").then((m) => ({ default: m.ReceptorExplorer })));
 
 const NAV: { match: Route["page"][]; href: string; label: string }[] = [
   { match: ["simulate"], href: "#/simulate", label: "Simulate" },
@@ -42,46 +44,81 @@ export function SectionTabs({ active, group }: { active: Route["page"]; group: "
   );
 }
 
+function LoadingShell({ isSimulate }: { isSimulate: boolean }) {
+  return (
+    <div className="loading-shell" role="status" aria-live="polite" aria-label="Loading olfactory receptor dataset">
+      {isSimulate ? (
+        <>
+          <div className="skel skel-topbar" />
+          <div className="sim-layout">
+            <div className="sim-main">
+              <div className="skel skel-stage" />
+            </div>
+            <div className="side">
+              <div className="skel skel-side" />
+            </div>
+          </div>
+        </>
+      ) : (
+        <>
+          <div className="skel skel-hero" />
+          <div className="odorant-grid">
+            {Array.from({ length: 6 }, (_, i) => (
+              <div key={i} className="skel skel-card" />
+            ))}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
 function Page({ route }: { route: Route }) {
   useApplyShareLink();
-  switch (route.page) {
-    case "simulate":
-      return <SimulationScreen />;
-    case "receptors":
-      return (
-        <>
-          <SectionTabs active="receptors" group="database" />
-          <ReceptorExplorer gene={route.gene} />
-        </>
-      );
-    case "odorants":
-      return (
-        <>
-          <SectionTabs active="odorants" group="database" />
-          <OdorantExplorer id={route.id} />
-        </>
-      );
-    case "draw":
-      return <DrawScreen />;
-    case "mixtures":
-      return <MixtureScreen />;
-    case "benchmark":
-      return (
-        <>
-          <SectionTabs active="benchmark" group="methods" />
-          <BenchmarkScreen />
-        </>
-      );
-    case "how":
-      return (
-        <>
-          <SectionTabs active="how" group="methods" />
-          <HowItWorks />
-        </>
-      );
-    default:
-      return <StartScreen />;
-  }
+  return (
+    <Suspense fallback={<LoadingShell isSimulate={false} />}>
+      {(() => {
+        switch (route.page) {
+          case "simulate":
+            return <SimulationScreen />;
+          case "receptors":
+            return (
+              <>
+                <SectionTabs active="receptors" group="database" />
+                <ReceptorExplorer gene={route.gene} />
+              </>
+            );
+          case "odorants":
+            return (
+              <>
+                <SectionTabs active="odorants" group="database" />
+                <OdorantExplorer id={route.id} />
+              </>
+            );
+          case "draw":
+            return <DrawScreen />;
+          case "mixtures":
+            return <MixtureScreen />;
+          case "benchmark":
+            return (
+              <>
+                <SectionTabs active="benchmark" group="methods" />
+                <BenchmarkScreen />
+              </>
+            );
+          case "how":
+            return (
+              <>
+                <SectionTabs active="how" group="methods" />
+                <HowItWorks />
+              </>
+            );
+          default:
+            return <StartScreen />;
+        }
+      })()}
+    </Suspense>
+  );
 }
 
 export function App() {
@@ -122,7 +159,7 @@ export function App() {
             </p>
           </div>
         )}
-        {!data && !error && <p className="muted">Loading receptor data…</p>}
+        {!data && !error && <LoadingShell isSimulate={route.page === "simulate"} />}
         {data && (
           <DataContext.Provider value={data}>
             <Page route={route} />

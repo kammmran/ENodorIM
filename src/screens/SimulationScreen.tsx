@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useStore } from "../state/store";
 import { ConcentrationSlider, OdorantSelect, PersonSelector, SniffControls } from "../ui/Controls";
-import { Scrubber, SidePanel, StageRail, StageView, usePlayback, useSimulation, useTimelineKeys } from "./simulationParts";
+import { SidePanel, StageRail, StageView, usePlayback, useSimulation, useTimelineKeys } from "./simulationParts";
 
 export function SimulationScreen() {
   const odorantId = useStore((s) => s.odorantId);
@@ -39,20 +39,26 @@ export function SimulationScreen() {
   }
 
   return (
-    <div>
+    <div className="sim-screen">
       <section className="sim-topbar" aria-label="Simulation controls">
         <div className="sim-topbar-row">
           <OdorantSelect value={odorantId} onChange={setOdorant} id="sim-odorant" />
-          <ConcentrationSlider odorantId={odorantId} />
-          <button
-            type="button"
-            className="btn"
-            aria-expanded={showOptions}
-            onClick={() => setShowOptions((v) => !v)}
-          >
-            {showOptions ? "Hide options" : "Options"}
-            {hasCustomOptions ? " •" : ""}
-          </button>
+          <ConcentrationSlider odorantId={odorantId} inlineHint />
+          <div className="sim-topbar-actions">
+            <span className="tag" title=" Physiological mode">
+              {receptorContext === "in_vivo" ? "In-vivo cilia" : "Cell assay"}
+              {sniffRegime === "sniff" ? " · Sniff" : ""}
+            </span>
+            <button
+              type="button"
+              className="btn"
+              aria-expanded={showOptions}
+              onClick={() => setShowOptions((v) => !v)}
+            >
+              {showOptions ? "Hide options" : "Options"}
+              {hasCustomOptions ? " •" : ""}
+            </button>
+          </div>
         </div>
         {showOptions && (
           <div className="sim-options-panel">
@@ -77,7 +83,6 @@ export function SimulationScreen() {
           <p className="rotate-hint note">Turn the device to landscape for the simulation view.</p>
           <StageRail />
           <StageView sim={sim} odorantId={odorantId} profile={profile} />
-          <Scrubber />
         </div>
         <aside className="side" aria-label="Receptor activation and live plots">
           <SidePanel sim={sim} odorantId={odorantId} profile={profile} />

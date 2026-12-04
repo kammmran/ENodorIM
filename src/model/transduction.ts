@@ -294,43 +294,76 @@ function currents(C: number, Ca: number, M: number, P: TransductionParams): { iC
   return { iCNG, iCl, iTot: iCNG + iCl };
 }
 
-function rhs(y: State7, s: number, P: TransductionParams): State7 {
-  const [G, C, Ca, M, KII, V, W] = y;
-  const cPos = Math.max(0, C);
-  const caPos = Math.max(0, Ca);
-  const mPos = Math.max(0, M);
-  const kiiPos = Math.max(0, KII);
-  const vClamped = Math.max(0, Math.min(1, V));
-  const { iCNG, iTot } = currents(cPos, caPos, mPos, P);
+const _k1: State7 = [0, 0, 0, 0, 0, 0, 0];
+const _k2: State7 = [0, 0, 0, 0, 0, 0, 0];
+const _k3: State7 = [0, 0, 0, 0, 0, 0, 0];
+const _k4: State7 = [0, 0, 0, 0, 0, 0, 0];
+const _tmp: State7 = [0, 0, 0, 0, 0, 0, 0];
 
-  const dG = (s - G) / P.tauG;
-  // ACIII synthesis attenuated by CaMKII; PDE1C breakdown accelerated by Ca²⁺–CaM
-  const dC = (P.kSyn * Math.max(0, G)) / (1 + P.alphaCaMK * kiiPos) - P.kDeg * (1 + P.gammaPde * mPos) * cPos;
-  const dCa = P.beta * iCNG - caPos / P.tauCa;
-  const dM = (caPos - mPos) / P.tauCaM;
-  const camkInf = (caPos * caPos) / (caPos * caPos + P.KCaMK * P.KCaMK);
-  const dKII = (camkInf - kiiPos) / P.tauCaMK;
-  // Conductance-based receptor potential: inward transduction current drives V -> 1 (vRevMv),
-  // opposed by passive leak (-V) and somatic spike-frequency adaptation (-gAdapt * W * V).
+function rhsInto(y: State7, s: number, P: TransductionParams, out: State7): void {
+  const G = y[0];
+  const cPos = y[1] > 0 ? y[1] : 0;
+  const caPos = y[2] > 0 ? y[2] : 0;
+  const mPos = y[3] > 0 ? y[3] : 0;
+  const kiiPos = y[4] > 0 ? y[4] : 0;
+  const V = y[5];
+  const W = y[6];
+  const vClamped = V < 0 ? 0 : V > 1 ? 1 : V;
+
+  const K = P.K0 * (1 + P.alphaCaM * mPos);
+  const ch = P.h === 2 ? cPos * cPos : Math.pow(cPos, P.h);
+  const kh = P.h === 2 ? K * K : Math.pow(K, P.h);
+  const iCNG = ch > 0 ? ch / (ch + kh) : 0;
+  const can = P.nCl === 2 ? caPos * caPos : Math.pow(caPos, P.nCl);
+  const kcln = P.nCl === 2 ? P.KCl * P.KCl : Math.pow(P.KCl, P.nCl);
+  const iCl = can > 0 ? P.gCl * (can / (can + kcln)) : 0;
+  const iTot = iCNG + iCl;
+
+  out[0] = (s - G) / P.tauG;
+  out[1] = (P.kSyn * (G > 0 ? G : 0)) / (1 + P.alphaCaMK * kiiPos) - P.kDeg * (1 + P.gammaPde * mPos) * cPos;
+  out[2] = P.beta * iCNG - caPos / P.tauCa;
+  out[3] = (caPos - mPos) / P.tauCaM;
+  const ca2 = caPos * caPos;
+  const kiiInf = ca2 / (ca2 + P.KCaMK * P.KCaMK);
+  out[4] = (kiiInf - kiiPos) / P.tauCaMK;
   const gDrive = P.R * iTot;
-  const dV = (-V + gDrive * (1 - vClamped) - P.gAdapt * Math.max(0, W) * vClamped) / P.tauM;
-  const span = Math.max(0, Math.min(1, (vClamped - P.vTh) / (P.vSat - P.vTh)));
-  const dW = (span - W) / P.tauAdapt;
-  return [dG, dC, dCa, dM, dKII, dV, dW];
+  out[5] = (-V + gDrive * (1 - vClamped) - P.gAdapt * (W > 0 ? W : 0) * vClamped) / P.tauM;
+  const rawSpan = (vClamped - P.vTh) / (P.vSat - P.vTh);
+  const span = rawSpan < 0 ? 0 : rawSpan > 1 ? 1 : rawSpan;
+  out[6] = (span - W) / P.tauAdapt;
 }
 
-function rk4Substep(y: State7, t: number, dt: number, envAt: (tt: number) => number, P: TransductionParams): State7 {
-  const k1 = rhs(y, envAt(t), P);
-  const y2 = y.map((v, i) => v + 0.5 * dt * k1[i]) as State7;
-  const k2 = rhs(y2, envAt(t + 0.5 * dt), P);
-  const y3 = y.map((v, i) => v + 0.5 * dt * k2[i]) as State7;
-  const k3 = rhs(y3, envAt(t + 0.5 * dt), P);
-  const y4 = y.map((v, i) => v + dt * k3[i]) as State7;
-  const k4 = rhs(y4, envAt(t + dt), P);
-  return y.map((v, i) => Math.max(0, v + (dt / 6) * (k1[i] + 2 * k2[i] + 2 * k3[i] + k4[i]))) as State7;
+function rk4StepInPlace(
+  y: State7,
+  t: number,
+  dt: number,
+  active: boolean,
+  drive: number,
+  basalDrive: number,
+  stimOn: number,
+  waveform: StimulusWaveform,
+  P: TransductionParams,
+): void {
+  const s1 = stimulusWave(t, active, drive, basalDrive, stimOn, waveform, P.sniffHz);
+  const sMid = stimulusWave(t + 0.5 * dt, active, drive, basalDrive, stimOn, waveform, P.sniffHz);
+  const s4 = stimulusWave(t + dt, active, drive, basalDrive, stimOn, waveform, P.sniffHz);
+  const h2 = 0.5 * dt;
+  const h6 = dt / 6;
+
+  rhsInto(y, s1, P, _k1);
+  for (let i = 0; i < 7; i++) _tmp[i] = y[i] + h2 * _k1[i];
+  rhsInto(_tmp, sMid, P, _k2);
+  for (let i = 0; i < 7; i++) _tmp[i] = y[i] + h2 * _k2[i];
+  rhsInto(_tmp, sMid, P, _k3);
+  for (let i = 0; i < 7; i++) _tmp[i] = y[i] + dt * _k3[i];
+  rhsInto(_tmp, s4, P, _k4);
+  for (let i = 0; i < 7; i++) {
+    const next = y[i] + h6 * (_k1[i] + 2 * _k2[i] + 2 * _k3[i] + _k4[i]);
+    y[i] = next > 0 ? next : 0;
+  }
 }
 
-function advanceStep(
+function advanceStepInPlace(
   y: State7,
   t0: number,
   dt: number,
@@ -340,21 +373,30 @@ function advanceStep(
   stimOff: number,
   waveform: StimulusWaveform,
   P: TransductionParams,
-): State7 {
+): void {
   const t1 = t0 + dt;
-  const knots = [t0];
-  if (stimOn > t0 + 1e-12 && stimOn < t1 - 1e-12) knots.push(stimOn);
-  if (stimOff > t0 + 1e-12 && stimOff < t1 - 1e-12) knots.push(stimOff);
-  knots.push(t1);
-  let cur = y;
-  for (let k = 0; k < knots.length - 1; k++) {
-    const a = knots[k];
-    const b = knots[k + 1];
-    const mid = 0.5 * (a + b);
-    const active = mid >= stimOn && mid < stimOff;
-    cur = rk4Substep(cur, a, b - a, (tt) => stimulusWave(tt, active, drive, basalDrive, stimOn, waveform, P.sniffHz), P);
+  const splitOn = stimOn > t0 + 1e-12 && stimOn < t1 - 1e-12;
+  const splitOff = stimOff > t0 + 1e-12 && stimOff < t1 - 1e-12;
+  if (!splitOn && !splitOff) {
+    const mid = t0 + 0.5 * dt;
+    rk4StepInPlace(y, t0, dt, mid >= stimOn && mid < stimOff, drive, basalDrive, stimOn, waveform, P);
+    return;
   }
-  return cur;
+  let a = t0;
+  if (splitOn) {
+    const mid = 0.5 * (a + stimOn);
+    rk4StepInPlace(y, a, stimOn - a, mid >= stimOn && mid < stimOff, drive, basalDrive, stimOn, waveform, P);
+    a = stimOn;
+  }
+  if (splitOff && stimOff > a + 1e-12) {
+    const mid = 0.5 * (a + stimOff);
+    rk4StepInPlace(y, a, stimOff - a, mid >= stimOn && mid < stimOff, drive, basalDrive, stimOn, waveform, P);
+    a = stimOff;
+  }
+  if (t1 > a + 1e-12) {
+    const mid = 0.5 * (a + t1);
+    rk4StepInPlace(y, a, t1 - a, mid >= stimOn && mid < stimOff, drive, basalDrive, stimOn, waveform, P);
+  }
 }
 
 function instantRate(state: State7, P: TransductionParams): { vNorm: number; iCNG: number; iCl: number; rate: number } {
@@ -375,13 +417,12 @@ export function simulateOSN(a: number, opts: SimOptions = {}): Trace {
   const effStimOn = stimOn + (kin ? kin.onsetLagMs : 0);
   const effStimOff = stimOff + (kin ? kin.onsetLagMs * 0.55 : 0);
 
-  let state: State7 = [0, 0, 0, 0, 0, 0, 0];
+  const state: State7 = [0, 0, 0, 0, 0, 0, 0];
   if (basalDrive > 0) {
     // Pre-equilibrate constitutive GPCR/cAMP/Ca²⁺ baseline for 800 ms prior to t = 0
-    const preDt = 2;
-    const preEnv = () => basalDrive;
-    for (let k = 0; k < 400; k++) {
-      state = rk4Substep(state, k * preDt, preDt, preEnv, P);
+    const preDt = 4;
+    for (let k = 0; k < 200; k++) {
+      rk4StepInPlace(state, k * preDt, preDt, false, 0, basalDrive, 0, "step", P);
     }
   }
 
@@ -441,7 +482,7 @@ export function simulateOSN(a: number, opts: SimOptions = {}): Trace {
     }
 
     if (i < steps) {
-      state = advanceStep(state, t, dt, drive, basalDrive, effStimOn, effStimOff, waveform, P);
+      advanceStepInPlace(state, t, dt, drive, basalDrive, effStimOn, effStimOff, waveform, P);
     }
   }
   return out;
@@ -482,6 +523,54 @@ export function ensembleEvokedRate(trace: Trace): number {
     }
   }
   return count > 0 ? sum / count : 0;
+}
+
+const rateCache = new Map<string, number>();
+
+/**
+ * Fast zero-allocation ensemble evoked firing rate (Hz) for background active
+ * receptors that do not need full decimated Trace arrays (~50× faster on broad
+ * odorants like androstenone or isoeugenol).
+ */
+export function osnEvokedRate(a: number, waveform: StimulusWaveform = "step", receptor?: string): number {
+  const level = Math.round(Math.max(0, Math.min(1, a)) * 1000);
+  if (level <= 0) return 0;
+  const fullKey = `${receptor ?? "_ref"}:${waveform}:${level}`;
+  const cachedFull = responseCache.get(fullKey);
+  if (cachedFull) return cachedFull.rate;
+  const hit = rateCache.get(fullKey);
+  if (hit !== undefined) return hit;
+
+  const kin = receptor ? receptorKineticProfile(receptor) : null;
+  const P = { ...PARAMS, ...(kin?.params ?? {}) };
+  const drive = level / 1000;
+  const basalDrive = kin ? kin.basalDrive : 0;
+  const stimOn = SIM_DEFAULTS.stimOn;
+  const stimOff = SIM_DEFAULTS.stimOff;
+  const effStimOn = stimOn + (kin ? kin.onsetLagMs : 0);
+  const effStimOff = stimOff + (kin ? kin.onsetLagMs * 0.55 : 0);
+  const state: State7 = [0, 0, 0, 0, 0, 0, 0];
+  if (basalDrive > 0) {
+    for (let k = 0; k < 160; k++) rk4StepInPlace(state, k * 5, 5, false, 0, basalDrive, 0, "step", P);
+  }
+  const basal = instantRate(state, P).rate;
+  const dt = 2;
+  const steps = Math.round(stimOff / dt);
+  let sum = 0;
+  let count = 0;
+  for (let i = 0; i <= steps; i++) {
+    const t = i * dt;
+    if (t >= stimOn && t < stimOff) {
+      const r = instantRate(state, P).rate;
+      sum += r > basal ? r - basal : 0;
+      count++;
+    }
+    if (i < steps) advanceStepInPlace(state, t, dt, drive, basalDrive, effStimOn, effStimOff, waveform, P);
+  }
+  const rate = count > 0 ? sum / count : 0;
+  if (rateCache.size > 12000) rateCache.clear();
+  rateCache.set(fullKey, rate);
+  return rate;
 }
 
 const responseCache = new Map<string, { trace: Trace; rate: number }>();

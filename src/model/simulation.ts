@@ -8,7 +8,7 @@ import { bulbLayout, lateralInhibition, populationSparseness, topShare, type Glo
 import { appraisalFactor, corticalFactor, detectionThresholdFactor, type PersonProfile } from "./modifiers";
 import { airFromMucusMolar, type SniffRegime, type SorptionState } from "./sorption";
 import { activationVector, type ReceptorActivation, type Stimulus } from "./stimulus";
-import { PARAMS, osnResponse, type KineticPhenotype, type StimulusWaveform, type Trace } from "./transduction";
+import { PARAMS, osnEvokedRate, osnResponse, type KineticPhenotype, type StimulusWaveform, type Trace } from "./transduction";
 
 export const POC_REGIONS = ["aon", "tubercle", "piriform-frontal", "piriform-temporal", "amygdala", "entorhinal"] as const;
 export const DOWNSTREAM_REGIONS = ["ofc", "insula", "hippocampus", "amygdala-2", "hypothalamus"] as const;
@@ -99,7 +99,11 @@ export function simulate(
   const acts = activationVector(stim, order, conc, profile, cases, opts.receptorContext ?? "in_vitro");
   const active = acts.filter((x) => x.a > 0).sort((p, q) => q.a - p.a || p.receptor.localeCompare(q.receptor));
   const antagonists = acts.filter((x) => x.state === "antagonist");
-  const rates = acts.map((x) => (x.a > 0 ? osnResponse(x.a, waveform, x.receptor).rate : 0));
+  const topSet = new Set(active.slice(0, 12).map((x) => x.receptor));
+  const rates = acts.map((x) => {
+    if (!(x.a > 0)) return 0;
+    return topSet.has(x.receptor) ? osnResponse(x.a, waveform, x.receptor).rate : osnEvokedRate(x.a, waveform, x.receptor);
+  });
 
   const key = order.join(",");
   let bulbPos = layoutCache.get(key);

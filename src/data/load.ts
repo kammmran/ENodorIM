@@ -2,6 +2,7 @@
 
 import { createContext, useContext } from "react";
 import { stimulusFromData, type Stimulus } from "../model/stimulus";
+import { registerPreloadedMolecules } from "../ui/Molecule";
 import type {
   GenotypeCase,
   Meta,
@@ -50,6 +51,7 @@ export async function loadData(): Promise<AppData> {
     getJSON<PredictionSummary>("prediction_summary.json"),
   ]);
   const pairs = new Map(pr.odorants.map((p) => [p.odorant, p]));
+  registerPreloadedMolecules(od.odorants);
   const refIndex = new Map<string, Reference>();
   for (const r of refs.references) {
     if (r.doi) refIndex.set(r.doi.toLowerCase(), r);

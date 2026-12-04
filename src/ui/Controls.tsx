@@ -45,7 +45,15 @@ const SEED_IDS = new Set([
   "s-carvone",
 ]);
 
-export function ConcentrationSlider({ odorantId, compact = false }: { odorantId?: string; compact?: boolean }) {
+export function ConcentrationSlider({
+  odorantId,
+  compact = false,
+  inlineHint = false,
+}: {
+  odorantId?: string;
+  compact?: boolean;
+  inlineHint?: boolean;
+}) {
   const { odorantIndex } = useData();
   const storeOdorantId = useStore((s) => s.odorantId);
   const logConc = useStore((s) => s.logConc);
@@ -54,9 +62,22 @@ export function ConcentrationSlider({ odorantId, compact = false }: { odorantId?
   const od = odorantIndex.get(odorantId ?? storeOdorantId);
   const conc = 10 ** logConc;
   const sorp = airFromMucusMolar(conc, od?.physics, sniffRegime);
+  const hintContent = sorp ? (
+    <>
+      ~{formatPpm(sorp.airPpm)} in air · {Math.round(sorp.cleftRetention * 100)}% cleft delivery
+      {sorp.exceedsVaporSaturation && " · above 25 °C vapor limit"}
+    </>
+  ) : (
+    "10 nM – 10 mM liquid-phase assay concentration"
+  );
   return (
     <div className="field">
-      <label htmlFor="conc">Concentration</label>
+      <div className="field-head">
+        <label htmlFor="conc">Concentration</label>
+        {!compact && inlineHint && (
+          <span className={`hint-inline${sorp?.exceedsVaporSaturation ? " warn" : ""}`}>{hintContent}</span>
+        )}
+      </div>
       <div className="range-row">
         <input
           id="conc"
@@ -70,18 +91,7 @@ export function ConcentrationSlider({ odorantId, compact = false }: { odorantId?
         />
         <output htmlFor="conc">{formatConc(conc)}</output>
       </div>
-      {!compact && (
-        <span className="hint">
-          {sorp ? (
-            <>
-              ~{formatPpm(sorp.airPpm)} in air · {Math.round(sorp.cleftRetention * 100)}% cleft delivery
-              {sorp.exceedsVaporSaturation && " · above 25 °C vapor limit"}
-            </>
-          ) : (
-            "10 nM – 10 mM liquid-phase assay concentration"
-          )}
-        </span>
-      )}
+      {!compact && !inlineHint && <span className="hint">{hintContent}</span>}
     </div>
   );
 }
