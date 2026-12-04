@@ -1,13 +1,15 @@
 import { Suspense, lazy, useEffect, useState } from "react";
 import { DataContext, loadData, type AppData } from "./data/load";
 import { useRoute, type Route } from "./state/router";
-import { SimulationScreen } from "./screens/SimulationScreen";
-import { StartScreen } from "./screens/StartScreen";
+import { SmellScreen } from "./screens/SmellScreen";
 import { ThemeToggle } from "./ui/Controls";
 import { useApplyShareLink } from "./ui/ShareLink";
 
-// Lazy-load secondary screens so Start and Simulate download minimal initial JS.
-const DrawScreen = lazy(() => import("./screens/DrawScreen").then((m) => ({ default: m.DrawScreen })));
+// Lazy-load secondary & on-demand screens (including Simulation!) so the main
+// Molecule -> Smell finder loads with minimal initial JS.
+const SimulationScreen = lazy(() =>
+  import("./screens/SimulationScreen").then((m) => ({ default: m.SimulationScreen })),
+);
 const HowItWorks = lazy(() => import("./screens/HowItWorks").then((m) => ({ default: m.HowItWorks })));
 const BenchmarkScreen = lazy(() => import("./screens/BenchmarkScreen").then((m) => ({ default: m.BenchmarkScreen })));
 const MixtureScreen = lazy(() => import("./screens/MixtureScreen").then((m) => ({ default: m.MixtureScreen })));
@@ -15,9 +17,8 @@ const OdorantExplorer = lazy(() => import("./screens/OdorantExplorer").then((m) 
 const ReceptorExplorer = lazy(() => import("./screens/ReceptorExplorer").then((m) => ({ default: m.ReceptorExplorer })));
 
 const NAV: { match: Route["page"][]; href: string; label: string }[] = [
-  { match: ["simulate"], href: "#/simulate", label: "Simulate" },
+  { match: ["start", "draw"], href: "#/", label: "Find Smell" },
   { match: ["mixtures"], href: "#/mixtures", label: "Mixtures" },
-  { match: ["draw"], href: "#/draw", label: "Predict" },
   { match: ["receptors", "odorants"], href: "#/receptors", label: "Database" },
   { match: ["how", "benchmark"], href: "#/how", label: "Methods" },
 ];
@@ -46,7 +47,7 @@ export function SectionTabs({ active, group }: { active: Route["page"]; group: "
 
 function LoadingShell({ isSimulate }: { isSimulate: boolean }) {
   return (
-    <div className="loading-shell" role="status" aria-live="polite" aria-label="Loading olfactory receptor dataset">
+    <div className="loading-shell" role="status" aria-live="polite" aria-label="Loading olfactory dataset">
       {isSimulate ? (
         <>
           <div className="skel skel-topbar" />
@@ -60,14 +61,10 @@ function LoadingShell({ isSimulate }: { isSimulate: boolean }) {
           </div>
         </>
       ) : (
-        <>
-          <div className="skel skel-hero" />
-          <div className="odorant-grid">
-            {Array.from({ length: 6 }, (_, i) => (
-              <div key={i} className="skel skel-card" />
-            ))}
-          </div>
-        </>
+        <div className="smell-grid">
+          <div className="skel skel-side" />
+          <div className="skel skel-stage" />
+        </div>
       )}
     </div>
   );
@@ -76,11 +73,13 @@ function LoadingShell({ isSimulate }: { isSimulate: boolean }) {
 function Page({ route }: { route: Route }) {
   useApplyShareLink();
   return (
-    <Suspense fallback={<LoadingShell isSimulate={false} />}>
+    <Suspense fallback={<LoadingShell isSimulate={route.page === "simulate"} />}>
       {(() => {
         switch (route.page) {
           case "simulate":
             return <SimulationScreen />;
+          case "draw":
+            return <SmellScreen initialMode="custom" />;
           case "receptors":
             return (
               <>
@@ -95,8 +94,6 @@ function Page({ route }: { route: Route }) {
                 <OdorantExplorer id={route.id} />
               </>
             );
-          case "draw":
-            return <DrawScreen />;
           case "mixtures":
             return <MixtureScreen />;
           case "benchmark":
@@ -114,7 +111,7 @@ function Page({ route }: { route: Route }) {
               </>
             );
           default:
-            return <StartScreen />;
+            return <SmellScreen initialMode="catalog" />;
         }
       })()}
     </Suspense>
@@ -139,7 +136,7 @@ export function App() {
       <header className="site-header">
         <a className="wordmark" href="#/">
           <strong>ENodorIM</strong>
-          <span>From molecule to smell</span>
+          <span>Molecule to smell</span>
         </a>
         <nav className="site-nav" aria-label="Main">
           {NAV.map((n) => (
@@ -147,6 +144,11 @@ export function App() {
               {n.label}
             </a>
           ))}
+          {route.page === "simulate" && (
+            <a href="#/simulate" aria-current="page">
+              Simulation
+            </a>
+          )}
         </nav>
         <ThemeToggle />
       </header>

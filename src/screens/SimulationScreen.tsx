@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { DRAWN_ID } from "../data/predictService";
+import { MIXTURE_ID } from "../model/mixture";
 import { useStore } from "../state/store";
 import { ConcentrationSlider, OdorantSelect, PersonSelector, SniffControls } from "../ui/Controls";
 import { SidePanel, StageRail, StageView, usePlayback, useSimulation, useTimelineKeys } from "./simulationParts";
@@ -45,7 +47,13 @@ export function SimulationScreen() {
           <OdorantSelect value={odorantId} onChange={setOdorant} id="sim-odorant" />
           <ConcentrationSlider odorantId={odorantId} inlineHint />
           <div className="sim-topbar-actions">
-            <span className="tag" title=" Physiological mode">
+            <a
+              className="btn"
+              href={odorantId === MIXTURE_ID ? "#/mixtures" : odorantId === DRAWN_ID ? "#/draw" : "#/"}
+            >
+              ← Smell profile
+            </a>
+            <span className="tag" title="Physiological mode">
               {receptorContext === "in_vivo" ? "In-vivo cilia" : "Cell assay"}
               {sniffRegime === "sniff" ? " · Sniff" : ""}
             </span>

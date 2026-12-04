@@ -255,21 +255,116 @@ select:focus, input:focus { outline: none; border-color: var(--accent); }
 .prov-illustrative { color: var(--muted); }
 .prov-note { color: var(--muted); }
 
-/* ------------------------------------------------------------- start page */
-.hero-card {
-  background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg);
-  padding: var(--s5); margin-bottom: var(--s5); box-shadow: var(--shadow-sm);
-  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s4);
+/* --------------------------------------------------------- smell workspace */
+.smell-workspace { margin-top: -2px; }
+.smell-grid {
+  display: grid; grid-template-columns: 410px minmax(0, 1fr); gap: var(--s4); align-items: start;
 }
-.hero-copy { max-width: 64ch; }
-.hero-copy h1 { font-size: 1.75rem; margin: 4px 0 8px; }
-.hero-copy p { font-size: 0.98rem; color: var(--ink-2); margin: 0; }
-.hero-actions { display: flex; gap: var(--s2); flex-wrap: wrap; }
+.smell-picker { position: sticky; top: 70px; padding: 16px; }
+.picker-head { margin-bottom: 12px; }
+.picker-head .seg { width: 100%; display: grid; grid-template-columns: 1fr 1fr; }
+.picker-head .seg button { text-align: center; }
 
-.section-head {
-  display: flex; align-items: baseline; justify-content: space-between; gap: var(--s3); margin-bottom: var(--s3);
+.catalog-pick-list {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 8px;
+  max-height: calc(100vh - 208px); overflow-y: auto; padding-right: 2px; scrollbar-width: thin;
 }
-.section-head h2 { margin: 0; font-size: 1.1rem; }
+.pick-card {
+  display: flex; flex-direction: column; align-items: stretch; text-align: left; gap: 4px;
+  border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface);
+  padding: 8px 10px; cursor: pointer; transition: border-color 0.12s, background 0.12s;
+}
+.pick-card:hover { border-color: var(--axis); background: var(--surface-2); }
+.pick-card.active {
+  border-color: var(--accent); background: var(--accent-wash); box-shadow: 0 0 0 1px var(--accent);
+}
+.pick-mol { height: 54px; display: flex; align-items: center; justify-content: center; color: var(--ink); }
+.pick-meta strong { display: block; font-size: 0.8125rem; font-weight: 600; color: var(--ink); line-height: 1.25; }
+.pick-card.active .pick-meta strong { color: var(--accent); }
+.pick-meta span {
+  display: block; font-size: 0.71rem; color: var(--muted); line-height: 1.3;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+
+.lib-results {
+  display: grid; gap: 4px; max-height: 290px; overflow-y: auto; padding-right: 2px; scrollbar-width: thin;
+}
+.lib-row {
+  display: flex; justify-content: space-between; align-items: baseline; gap: 10px; text-align: left;
+  border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface);
+  padding: 7px 10px; cursor: pointer; font-size: 0.8rem;
+}
+.lib-row:hover { border-color: var(--axis); background: var(--surface-2); }
+.lib-row.active { border-color: var(--accent); background: var(--accent-wash); }
+.lib-row strong { font-weight: 600; color: var(--ink); }
+.lib-row span { font-size: 0.73rem; color: var(--muted); text-align: right; }
+
+.example-strip {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px;
+  margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line);
+}
+.chip-btn {
+  border: 1px solid var(--line); background: var(--surface-2); color: var(--ink-2);
+  border-radius: 999px; padding: 3px 10px; font-size: 0.74rem; font-weight: 500; cursor: pointer;
+}
+.chip-btn:hover { color: var(--ink); border-color: var(--axis); background: var(--surface); }
+
+.smell-results { display: grid; gap: var(--s3); min-width: 0; }
+.smell-results .panel + .panel { margin-top: 0; }
+.smell-hero { padding: 20px 22px; }
+.smell-mol-header {
+  display: grid; grid-template-columns: 168px minmax(0, 1fr); gap: 18px; align-items: center;
+  margin-bottom: 16px;
+}
+.smell-mol-box {
+  height: 116px; display: flex; align-items: center; justify-content: center;
+  background: color-mix(in srgb, var(--bg) 55%, var(--surface));
+  border: 1px solid var(--line); border-radius: var(--radius); padding: 6px; color: var(--ink);
+}
+.smell-title-block h1 { font-size: 1.65rem; margin: 4px 0 6px; }
+
+.smell-banner {
+  background: color-mix(in srgb, var(--accent-wash) 55%, var(--surface-2));
+  border: 1px solid color-mix(in srgb, var(--accent) 28%, var(--line));
+  border-radius: var(--radius-lg); padding: 14px 16px;
+}
+.smell-words-lg { display: flex; flex-wrap: wrap; gap: 8px; }
+.smell-pill {
+  display: inline-flex; align-items: baseline; gap: 5px;
+  background: var(--surface); border: 1px solid var(--line); color: var(--ink);
+  border-radius: 999px; padding: 5px 13px; font-size: 0.92rem; font-weight: 500;
+}
+.smell-pill.primary {
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--line));
+  font-weight: 600; font-size: 0.98rem;
+}
+.smell-pill small { font-family: var(--font-mono); font-size: 0.72rem; color: var(--muted); font-weight: 500; }
+
+.smell-metrics-grid {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: var(--s4);
+  margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--line);
+}
+
+.neighbour-cards {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(175px, 1fr)); gap: 10px;
+}
+.neighbour-card {
+  display: flex; flex-direction: column; text-align: left; gap: 4px;
+  border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface);
+  padding: 8px 10px; cursor: pointer; transition: border-color 0.12s, background 0.12s;
+}
+.neighbour-card:hover { border-color: var(--accent); background: var(--surface-2); }
+.neighbour-mol { height: 60px; display: flex; align-items: center; justify-content: center; color: var(--ink); }
+.neighbour-info { display: grid; gap: 2px; }
+.neighbour-info strong { font-size: 0.8rem; color: var(--ink); }
+
+.sim-launcher { background: color-mix(in srgb, var(--surface-2) 40%, var(--surface)); }
+.sim-launcher-row {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
+}
+.sim-launcher-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.sim-drawer-body { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); }
+.sim-drawer-body .scene-frame svg.scene { max-height: min(50vh, 420px); margin: 0 auto; }
 
 .odorant-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(195px, 1fr)); gap: var(--s3); }
 .odorant-card {
@@ -279,26 +374,12 @@ select:focus, input:focus { outline: none; border-color: var(--accent); }
   transition: border-color 0.14s, transform 0.14s;
 }
 .odorant-card:hover { border-color: var(--axis); transform: translateY(-1px); }
-.odorant-card[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
-.odorant-card[aria-pressed="true"] h3 { color: var(--accent); }
 .odorant-card .mol {
   height: 82px; display: flex; align-items: center; justify-content: center; color: var(--ink);
 }
 .odorant-card h3 { font-size: 0.9rem; margin: 2px 0 0; font-weight: 600; }
 .odorant-card .words { font-size: 0.76rem; color: var(--ink-2); line-height: 1.4; }
 .odorant-card .data { font-size: 0.7rem; color: var(--muted); margin-top: auto; padding-top: 6px; font-family: var(--font-mono); }
-
-.quick-links {
-  display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: var(--s3); margin-top: var(--s5);
-}
-.quick-card {
-  display: block; text-decoration: none; color: var(--ink);
-  background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg);
-  padding: var(--s4); box-shadow: var(--shadow-sm); transition: border-color 0.14s;
-}
-.quick-card:hover { border-color: var(--accent); text-decoration: none; }
-.quick-card strong { display: block; font-size: 0.95rem; margin-bottom: 4px; color: var(--ink); }
-.quick-card span { font-size: 0.8125rem; color: var(--ink-2); }
 
 /* ----------------------------------------------------------------- controls */
 .field { display: grid; gap: 5px; margin-bottom: var(--s3); }
@@ -569,8 +650,9 @@ table.data th button:hover { color: var(--ink); }
 
 /* -------------------------------------------------------------- responsive */
 @media (max-width: 1120px) {
-  .sim-layout, .explorer { grid-template-columns: minmax(0, 1fr); gap: var(--s4); }
-  .side { position: static; }
+  .smell-grid, .sim-layout, .explorer { grid-template-columns: minmax(0, 1fr); gap: var(--s4); }
+  .smell-picker, .side { position: static; }
+  .catalog-pick-list { max-height: 280px; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
   .sim-topbar-row { grid-template-columns: 1fr; gap: var(--s3); }
   .sim-topbar-actions { justify-content: flex-start; }
   .doc-layout { grid-template-columns: minmax(0, 1fr); gap: var(--s4); }
@@ -582,6 +664,7 @@ table.data th button:hover { color: var(--ink); }
   :root { --gutter: 16px; }
   .wordmark span { display: none; }
   .site-header { gap: var(--s2); }
+  .smell-mol-header { grid-template-columns: 1fr; }
   .stage-rail button { font-size: 0.7rem; text-align: center; padding: 6px 4px; }
   .stage-rail button .label { display: none; }
   .bars .row { grid-template-columns: 86px 1fr 38px; }

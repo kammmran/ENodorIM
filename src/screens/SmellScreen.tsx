@@ -1,0 +1,924 @@
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useData } from "../data/load";
+import {
+  DRAWN_ID,
+  combinedScore,
+  loadPredictBundle,
+  predict,
+  searchDescriptorLibrary,
+  type PredictBundle,
+  type Prediction,
+} from "../data/predictService";
+import type { DravnieksDescriptors, KellerDescriptors, LeffingwellDescriptors, Odorant } from "../data/types";
+import { formatConc } from "../model/activation";
+import { EVIDENCE_LABEL } from "../model/evidence";
+import { SCORE_THRESHOLD, type IndexMolecule } from "../model/predict";
+import { simulate } from "../model/simulation";
+import { genotypeCasesFor } from "../model/stimulus";
+import { useStimulus } from "../data/useOdorant";
+import { go } from "../state/router";
+import { useStore } from "../state/store";
+import { usePalette } from "../ui/colors";
+import { ConcentrationSlider, Seg } from "../ui/Controls";
+import { ExportButtons } from "../ui/ExportButtons";
+import { Molecule } from "../ui/Molecule";
+import { GridLegend, ReceptorGrid } from "../ui/ReceptorGrid";
+import { Cite, Prov } from "../ui/Refs";
+import { loadRDKit, parseMolecule } from "../ui/rdkit";
+
+const LazySketcher = lazy(() => import("../ui/Sketcher").then((m) => ({ default: m.Sketcher })));
+const LazyInlineSimulation = lazy(() =>
+  import("./InlineSimulation").then((m) => ({ default: m.InlineSimulation })),
+);
+
+const KELLER_DOI = "10.1186/s12868-016-0287-2";
+
+const LITERATURE_SMELL: Record<string, { words: string[]; source: string; doi?: string }> = {
+  androstenone: {
+    words: ["urinous", "sweaty", "woody", "floral (genotype-dependent)"],
+    source: "Human psychophysics across OR7D4 genotypes (Keller et al. 2007)",
+    doi: "10.1038/nature06162",
+  },
+  bourgeonal: {
+    words: ["lily of the valley", "floral", "fresh", "watery"],
+    source: "Canonical muguet aldehyde (Spehr et al. 2003; Olsson & Laska 2010)",
+    doi: "10.1126/science.1080376",
+  },
+  "s-carvone": {
+    words: ["caraway", "spicy", "herbal", "rye"],
+    source: "Enantiomer-specific odor quality (+)-carvone vs (−)-carvone spearmint",
+  },
+};
+
+const EXAMPLES: { name: string; smiles: string; note: string }[] = [
+  { name: "Eugenol", smiles: "COc1cc(CC=C)ccc1O", note: "clove, spicy" },
+  { name: "Linalool", smiles: "CC(C)=CCCC(C)(O)C=C", note: "lavender, floral" },
+  { name: "2-Phenylethanol", smiles: "OCCc1ccccc1", note: "rose, honey" },
+  { name: "Menthol", smiles: "CC1CCC(C(C)C)C(O)C1", note: "peppermint, cooling" },
+  { name: "Isoamyl acetate", smiles: "CC(C)CCOC(C)=O", note: "banana, pear" },
+  { name: "Hexanal", smiles: "CCCCCC=O", note: "fresh-cut grass" },
+  { name: "Coumarin", smiles: "O=c1ccc2ccccc2o1", note: "tonka, sweet hay" },
+];
+
+type Status =
+  | { kind: "idle" }
+  | { kind: "loading"; what: string }
+  | { kind: "error"; message: string }
+  | { kind: "ready" };
+
+function topSmellWords(o: Odorant, max = 5): string[] {
+  const leff = o.descriptors.find((d): d is LeffingwellDescriptors => d.source === "leffingwell");
+  if (leff && leff.labels.length) return leff.labels.slice(0, max);
+  const keller = o.descriptors.find((d): d is KellerDescriptors => d.source === "keller_2016");
+  if (keller) return Object.keys(keller.descriptors).slice(0, max);
+  const drav = o.descriptors.find((d): d is DravnieksDescriptors => d.source === "dravnieks_1985");
+  if (drav) return Object.keys(drav.applicability).map((w) => w.toLowerCase()).slice(0, max);
+  const lit = LITERATURE_SMELL[o.id];
+  if (lit) return lit.words.slice(0, max);
+  return [];
+}
+
+export function SmellScreen({ initialMode = "catalog" }: { initialMode?: "catalog" | "custom" }) {
+  const data = useData();
+  const pal = usePalette();
+  const storeOdorantId = useStore((s) => s.odorantId);
+  const logConc = useStore((s) => s.logConc);
+  const profile = useStore((s) => s.profile);
+  const sniffRegime = useStore((s) => s.sniffRegime);
+  const waveform = useStore((s) => s.waveform);
+  const receptorContext = useStore((s) => s.receptorContext);
+  const drawn = useStore((s) => s.drawn);
+  const setOdorant = useStore((s) => s.setOdorant);
+  const setDrawn = useStore((s) => s.setDrawn);
+  const setGenotype = useStore((s) => s.setGenotype);
+
+  const catalogId = data.odorantIndex.has(storeOdorantId) ? storeOdorantId : "vanillin";
+
+  const [sourceMode, setSourceMode] = useState<"catalog" | "custom">(
+    initialMode === "custom" || storeOdorantId === DRAWN_ID ? "custom" : "catalog",
+  );
+  const [customTab, setCustomTab] = useState<"draw" | "smiles" | "search">("draw");
+  const [catalogFilter, setCatalogFilter] = useState("");
+
+  const [smilesInput, setSmilesInput] = useState(drawn?.smiles ?? EXAMPLES[0].smiles);
+  const [customName, setCustomName] = useState(drawn?.name ?? EXAMPLES[0].name);
+  const [prediction, setPrediction] = useState<Prediction | null>(drawn?.prediction ?? null);
+  const [status, setStatus] = useState<Status>({ kind: drawn?.prediction ? "ready" : "idle" });
+  const [libQuery, setLibQuery] = useState("");
+  const [libHits, setLibHits] = useState<IndexMolecule[]>([]);
+  const [showSimDrawer, setShowSimDrawer] = useState(false);
+
+  const bundleRef = useRef<PredictBundle | null>(null);
+
+  useEffect(() => {
+    if (initialMode === "custom") setSourceMode("custom");
+  }, [initialMode]);
+
+  const runPredict = useCallback(
+    async (smiles: string, label: string) => {
+      const trimmed = smiles.trim();
+      if (!trimmed) {
+        setPrediction(null);
+        setStatus({ kind: "idle" });
+        return;
+      }
+      try {
+        setStatus({
+          kind: "loading",
+          what: bundleRef.current ? "Computing smell & receptor profile" : "Loading 3,522-molecule smell index",
+        });
+        const [rd, bundle] = await Promise.all([
+          loadRDKit(),
+          bundleRef.current ? Promise.resolve(bundleRef.current) : loadPredictBundle(),
+        ]);
+        bundleRef.current = bundle;
+        const parsed = parseMolecule(rd, trimmed, bundle.index.fingerprint.js_options);
+        if (!parsed) {
+          setPrediction(null);
+          setStatus({
+            kind: "error",
+            message: "Could not parse that chemical structure. Check the SMILES syntax or sketch it on the canvas.",
+          });
+          return;
+        }
+        const p = predict(bundle, parsed.smiles, parsed.fingerprint, parsed.inchikey);
+        const resolvedName =
+          label && label !== "Drawn molecule" && label !== "Custom molecule"
+            ? label
+            : p.exactDescriptorMatch?.name ?? p.knownAs?.name ?? (label || "Custom molecule");
+        setPrediction(p);
+        setDrawn({ name: resolvedName, smiles: parsed.smiles, prediction: p });
+        setStatus({ kind: "ready" });
+      } catch (e) {
+        setStatus({ kind: "error", message: e instanceof Error ? e.message : String(e) });
+      }
+    },
+    [setDrawn],
+  );
+
+  // Run prediction automatically when switching into custom mode or editing SMILES.
+  useEffect(() => {
+    if (sourceMode !== "custom") return;
+    if (customTab === "draw" && prediction && prediction.smiles === smilesInput.trim()) return;
+    const delay = customTab === "smiles" ? 380 : 60;
+    const t = setTimeout(() => void runPredict(smilesInput, customName), delay);
+    return () => clearTimeout(t);
+  }, [sourceMode, customTab, smilesInput, customName, prediction, runPredict]);
+
+  // Load 3,522-molecule search index when user opens the library search tab.
+  useEffect(() => {
+    if (sourceMode !== "custom" || customTab !== "search") return;
+    let cancelled = false;
+    const load = async () => {
+      const b = bundleRef.current ?? (await loadPredictBundle());
+      bundleRef.current = b;
+      if (!cancelled) setLibHits(searchDescriptorLibrary(b, libQuery, 12));
+    };
+    void load();
+    return () => {
+      cancelled = true;
+    };
+  }, [sourceMode, customTab, libQuery]);
+
+  const filteredCatalog = useMemo(() => {
+    const q = catalogFilter.trim().toLowerCase();
+    if (!q) return data.odorants;
+    return data.odorants.filter((o) => {
+      if (o.name.toLowerCase().includes(q)) return true;
+      return topSmellWords(o, 12).some((w) => w.toLowerCase().includes(q));
+    });
+  }, [data.odorants, catalogFilter]);
+
+  const activeTargetId = sourceMode === "custom" ? DRAWN_ID : catalogId;
+  const catalogOdorant = data.odorantIndex.get(catalogId) ?? data.odorants[0];
+  const stimulus = useStimulus(activeTargetId);
+
+  const sim = useMemo(() => {
+    if (!stimulus) return null;
+    const phys = sourceMode === "catalog" ? (catalogOdorant.physics ?? null) : null;
+    return simulate(stimulus, data.order, 10 ** logConc, profile, data.genotypeCases, {
+      physics: phys,
+      sniffRegime,
+      waveform,
+      receptorContext,
+    });
+  }, [stimulus, sourceMode, catalogOdorant, data.order, data.genotypeCases, logConc, profile, sniffRegime, waveform, receptorContext]);
+
+  const matchingCatalogOdorant = useMemo(() => {
+    if (sourceMode !== "custom" || !prediction?.inchikey) return null;
+    return data.odorants.find((o) => o.inchikey === prediction.inchikey) ?? null;
+  }, [sourceMode, prediction, data.odorants]);
+
+  const selectCatalog = (id: string) => {
+    setSourceMode("catalog");
+    setOdorant(id);
+    if (window.location.hash.startsWith("#/draw")) go("/");
+  };
+
+  const openFullSimulator = () => {
+    setOdorant(sourceMode === "custom" ? DRAWN_ID : catalogId);
+    useStore.getState().setTime(0);
+    go("/simulate");
+  };
+
+  // Catalog sensory descriptors
+  const leff = catalogOdorant.descriptors.find((d): d is LeffingwellDescriptors => d.source === "leffingwell");
+  const keller = catalogOdorant.descriptors.find((d): d is KellerDescriptors => d.source === "keller_2016");
+  const drav = catalogOdorant.descriptors.find((d): d is DravnieksDescriptors => d.source === "dravnieks_1985");
+  const cases = sourceMode === "catalog" ? genotypeCasesFor(catalogOdorant.id, data.genotypeCases) : [];
+
+  // Custom predicted receptors
+  const predictedReceptors = useMemo(() => {
+    if (!prediction) return [];
+    return prediction.receptors
+      .map((r) => ({ ...r, combined: combinedScore(prediction, r.receptor, r.score) }))
+      .filter((r) => r.combined.score >= SCORE_THRESHOLD)
+      .sort((a, b) => b.combined.score - a.combined.score);
+  }, [prediction]);
+
+  const gridValues = useMemo(() => {
+    if (!sim) return [];
+    return sim.acts.map((act) => ({ mode: "activation" as const, act }));
+  }, [sim]);
+
+  return (
+    <div className="smell-workspace">
+      <div className="smell-grid">
+        {/* LEFT COLUMN: Select or Draw a Molecule */}
+        <section className="panel smell-picker" aria-label="Choose or draw a molecule">
+          <div className="picker-head">
+            <Seg<"catalog" | "custom">
+              label="Molecule source"
+              value={sourceMode}
+              options={[
+                { value: "catalog", label: `Select molecule (${data.odorants.length})` },
+                { value: "custom", label: "Draw or custom SMILES" },
+              ]}
+              onChange={(m) => {
+                setSourceMode(m);
+                if (m === "catalog") setOdorant(catalogId);
+              }}
+            />
+          </div>
+
+          {sourceMode === "catalog" ? (
+            <div>
+              <div className="field" style={{ marginBottom: 10 }}>
+                <label htmlFor="mol-filter" className="sr-only">
+                  Filter molecules by name or smell
+                </label>
+                <input
+                  id="mol-filter"
+                  type="search"
+                  placeholder="Filter by name or smell (e.g. vanilla, mint, woody, musky)…"
+                  value={catalogFilter}
+                  onChange={(e) => setCatalogFilter(e.target.value)}
+                />
+              </div>
+
+              <div className="catalog-pick-list" role="listbox" aria-label="Measured odorants">
+                {filteredCatalog.map((o) => {
+                  const selected = o.id === catalogId;
+                  const notes = topSmellWords(o, 3).join(", ") || "experimental odorant";
+                  return (
+                    <button
+                      key={o.id}
+                      type="button"
+                      role="option"
+                      aria-selected={selected}
+                      className={`pick-card${selected ? " active" : ""}`}
+                      onClick={() => selectCatalog(o.id)}
+                    >
+                      <div className="pick-mol">
+                        <Molecule smiles={o.smiles} name={o.name} width={92} height={62} />
+                      </div>
+                      <div className="pick-meta">
+                        <strong>{o.name}</strong>
+                        <span>{notes}</span>
+                      </div>
+                    </button>
+                  );
+                })}
+                {filteredCatalog.length === 0 && (
+                  <p className="small muted" style={{ gridColumn: "1 / -1", padding: "8px 2px" }}>
+                    No catalog molecule matches "{catalogFilter}". Switch to{" "}
+                    <button
+                      type="button"
+                      className="linklike"
+                      onClick={() => {
+                        setSourceMode("custom");
+                        setCustomTab("search");
+                        setLibQuery(catalogFilter);
+                      }}
+                    >
+                      Draw or custom SMILES
+                    </button>{" "}
+                    to search 3,522 fragrance molecules.
+                  </p>
+                )}
+              </div>
+            </div>
+          ) : (
+            <div>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, marginBottom: 10, flexWrap: "wrap" }}>
+                <Seg<"draw" | "smiles" | "search">
+                  label="Custom molecule input"
+                  value={customTab}
+                  options={[
+                    { value: "draw", label: "Draw 2D" },
+                    { value: "smiles", label: "Paste SMILES" },
+                    { value: "search", label: "Search 3,522" },
+                  ]}
+                  onChange={setCustomTab}
+                />
+              </div>
+
+              {customTab === "draw" && (
+                <div>
+                  <Suspense
+                    fallback={
+                      <div className="sketcher">
+                        <div className="placeholder">Loading 2D molecule sketcher…</div>
+                      </div>
+                    }
+                  >
+                    <LazySketcher
+                      smiles={smilesInput}
+                      onChange={(smi) => {
+                        setSmilesInput(smi);
+                        setCustomName("Drawn molecule");
+                        void runPredict(smi, "Drawn molecule");
+                      }}
+                    />
+                  </Suspense>
+                  <p className="tiny muted" style={{ marginTop: 6, marginBottom: 0 }}>
+                    Draw rings, chains, or functional groups (OH, CHO, COOH, esters) — smell updates live on the right.
+                  </p>
+                </div>
+              )}
+
+              {customTab === "smiles" && (
+                <div style={{ display: "grid", gap: 10 }}>
+                  <div className="field" style={{ margin: 0 }}>
+                    <label htmlFor="custom-smiles">SMILES structure</label>
+                    <input
+                      id="custom-smiles"
+                      type="text"
+                      className="mono"
+                      placeholder="COc1cc(CC=C)ccc1O"
+                      value={smilesInput}
+                      onChange={(e) => setSmilesInput(e.target.value)}
+                      spellCheck={false}
+                      autoComplete="off"
+                    />
+                  </div>
+                  <div className="field" style={{ margin: 0 }}>
+                    <label htmlFor="custom-name">Display name</label>
+                    <input
+                      id="custom-name"
+                      type="text"
+                      value={customName}
+                      onChange={(e) => setCustomName(e.target.value)}
+                    />
+                  </div>
+                </div>
+              )}
+
+              {customTab === "search" && (
+                <div>
+                  <div className="field" style={{ marginBottom: 8 }}>
+                    <label htmlFor="lib-search">Search 3,522 fragrance molecules by name or smell</label>
+                    <input
+                      id="lib-search"
+                      type="search"
+                      placeholder="e.g. menthol, banana, jasmine, coffee, citral, limonene…"
+                      value={libQuery}
+                      onChange={(e) => setLibQuery(e.target.value)}
+                    />
+                  </div>
+                  <div className="lib-results">
+                    {libHits.map((m) => (
+                      <button
+                        key={m.inchikey}
+                        type="button"
+                        className={`lib-row${prediction?.inchikey === m.inchikey ? " active" : ""}`}
+                        onClick={() => {
+                          setSmilesInput(m.smiles);
+                          setCustomName(m.name);
+                          void runPredict(m.smiles, m.name);
+                        }}
+                      >
+                        <strong>{m.name}</strong>
+                        <span>{(m.labels ?? []).slice(0, 4).join(", ")}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              <div className="example-strip">
+                <span className="tiny muted">Try:</span>
+                {EXAMPLES.map((ex) => (
+                  <button
+                    key={ex.name}
+                    type="button"
+                    className="chip-btn"
+                    title={ex.note}
+                    onClick={() => {
+                      setSmilesInput(ex.smiles);
+                      setCustomName(ex.name);
+                      void runPredict(ex.smiles, ex.name);
+                    }}
+                  >
+                    {ex.name}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+        </section>
+
+        {/* RIGHT COLUMN: Direct Smell Profile + Receptors + Optional Simulation */}
+        <div className="smell-results">
+          {sourceMode === "catalog" ? (
+            <>
+              <section className="panel smell-hero" aria-label={`How ${catalogOdorant.name} smells`}>
+                <div className="smell-mol-header">
+                  <div className="smell-mol-box">
+                    <Molecule smiles={catalogOdorant.smiles} name={catalogOdorant.name} width={164} height={112} />
+                  </div>
+                  <div className="smell-title-block">
+                    <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                      <span className="eyebrow">How it smells</span>
+                      <Prov kind="measured" />
+                    </div>
+                    <h1>{catalogOdorant.name}</h1>
+                    <div className="tiny muted mono">
+                      {catalogOdorant.formula && <>{catalogOdorant.formula} · </>}
+                      {catalogOdorant.mw && <>{catalogOdorant.mw.toFixed(1)} g/mol · </>}
+                      {catalogOdorant.smiles}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Big unmistakable primary smell notes */}
+                <div className="smell-banner">
+                  <div className="eyebrow" style={{ marginBottom: 8 }}>
+                    Primary odor character
+                  </div>
+                  {topSmellWords(catalogOdorant, 8).length > 0 ? (
+                    <div className="smell-words-lg">
+                      {topSmellWords(catalogOdorant, 8).map((w, i) => (
+                        <span key={w} className={`smell-pill${i < 3 ? " primary" : ""}`}>
+                          {w}
+                        </span>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="small muted" style={{ margin: 0 }}>
+                      Experimental receptor ligand (no open odor-panel descriptor words in Pyrfume).
+                    </p>
+                  )}
+                  {leff ? (
+                    <div className="source-line" style={{ marginTop: 8 }}>
+                      Expert fragrance profile — Leffingwell PMP 2001 via Pyrfume
+                      {leff.match !== "exact" && " (racemic/constitution match)"}
+                    </div>
+                  ) : LITERATURE_SMELL[catalogOdorant.id] ? (
+                    <div className="source-line" style={{ marginTop: 8 }}>
+                      {LITERATURE_SMELL[catalogOdorant.id].source}
+                      {LITERATURE_SMELL[catalogOdorant.id].doi && (
+                        <>
+                          {" "}
+                          (<Cite doi={LITERATURE_SMELL[catalogOdorant.id].doi!} />)
+                        </>
+                      )}
+                    </div>
+                  ) : null}
+                </div>
+
+                {/* Human psychophysical ratings (Keller 2016 & Dravnieks 1985) */}
+                {(keller || drav) && (
+                  <div className="smell-metrics-grid">
+                    {keller && (
+                      <div>
+                        <div className="eyebrow" style={{ marginBottom: 8 }}>
+                          Human panel ratings (n = {keller.n_panelists})
+                        </div>
+                        <div className="bars">
+                          {[
+                            ["Pleasantness", keller.pleasantness],
+                            ["Intensity", keller.intensity],
+                          ].map(([label, val]) => (
+                            <div className="row" key={label as string}>
+                              <span>{label}</span>
+                              <span className="bar">
+                                <span style={{ width: `${val ?? 0}%`, background: "var(--accent)" }} />
+                              </span>
+                              <span className="num">{val === null ? "–" : `${(val as number).toFixed(0)}/100`}</span>
+                            </div>
+                          ))}
+                          {Object.entries(keller.descriptors)
+                            .slice(0, 5)
+                            .map(([word, d]) => (
+                              <div className="row" key={word}>
+                                <span>{word}</span>
+                                <span className="bar">
+                                  <span style={{ width: `${d.share * 100}%` }} />
+                                </span>
+                                <span className="num">{Math.round(d.share * 100)}%</span>
+                              </div>
+                            ))}
+                        </div>
+                        <div className="source-line" style={{ marginTop: 6 }}>
+                          Keller &amp; Vosshall 2016 (<Cite doi={KELLER_DOI} />)
+                        </div>
+                      </div>
+                    )}
+
+                    {drav && (
+                      <div>
+                        <div className="eyebrow" style={{ marginBottom: 8 }}>
+                          Odor character profile (Dravnieks)
+                        </div>
+                        <div className="bars">
+                          {Object.entries(drav.applicability)
+                            .slice(0, 6)
+                            .map(([word, pct]) => (
+                              <div className="row" key={word}>
+                                <span>{word.toLowerCase()}</span>
+                                <span className="bar">
+                                  <span style={{ width: `${Math.min(100, pct)}%`, background: "var(--series-2)" }} />
+                                </span>
+                                <span className="num">{pct.toFixed(0)}%</span>
+                              </div>
+                            ))}
+                        </div>
+                        <div className="source-line" style={{ marginTop: 6 }}>
+                          Dravnieks <em>Atlas of Odor Character Profiles</em> (1985)
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {/* Why people smell it differently (genotype switcher right inline!) */}
+                {cases.map((c) => {
+                  const current = profile.genotypes[c.id] ?? c.genotypes[0].id;
+                  const per = c.genotypes.find((x) => x.id === current)?.perception;
+                  return (
+                    <div key={c.id} className="note accent" style={{ marginTop: 14 }}>
+                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, flexWrap: "wrap", marginBottom: 6 }}>
+                        <span>
+                          <strong>Why people smell this differently</strong> — receptor{" "}
+                          <a className="mono" href={`#/receptors/${c.receptor}`}>
+                            {c.receptor}
+                          </a>
+                        </span>
+                        <Seg
+                          label={`${c.receptor} genotype`}
+                          value={current}
+                          options={c.genotypes.map((g) => ({ value: g.id, label: g.id }))}
+                          onChange={(g) => setGenotype(c.id, g)}
+                        />
+                      </div>
+                      <div>
+                        {per && <strong>{per} </strong>}
+                        {c.perception} <Cite doi={c.doi} />
+                      </div>
+                    </div>
+                  );
+                })}
+              </section>
+
+              {/* Secondary Card: Human Receptors Detecting This Molecule */}
+              {sim && (
+                <section className="panel" aria-label="Human olfactory receptors">
+                  <div className="panel-title">
+                    <div>
+                      <h2>Receptors detecting {catalogOdorant.name}</h2>
+                      <span className="tiny muted">
+                        {sim.active.length} active of {sim.acts.filter((x) => x.state !== "untested").length} tested human ORs at{" "}
+                        {formatConc(sim.conc)} · {sim.detected ? "above detection threshold" : "below detection threshold"}
+                      </span>
+                    </div>
+                    <Prov kind="measured" />
+                  </div>
+
+                  <div style={{ maxWidth: 460, marginBottom: 12 }}>
+                    <ConcentrationSlider odorantId={catalogOdorant.id} inlineHint />
+                  </div>
+
+                  {sim.active.length > 0 ? (
+                    <ul className="active-list" style={{ maxWidth: 560 }}>
+                      {sim.active.slice(0, 6).map((x) => (
+                        <li key={x.receptor}>
+                          <button className="gene" onClick={() => go(`/receptors/${x.receptor}`)}>
+                            {x.receptor}
+                          </button>
+                          <span className="meter" aria-hidden>
+                            <span style={{ width: `${x.a * 100}%`, background: pal.ramp(x.a) }} />
+                          </span>
+                          <span className="tiny num" title={x.evidence ? EVIDENCE_LABEL[x.evidence] : ""}>
+                            {x.a.toFixed(2)}
+                            {x.ec50 ? ` · EC50 ${formatConc(x.ec50)}` : ""}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className="small muted">No measured receptor responds at {formatConc(sim.conc)}. Raise the concentration slider above.</p>
+                  )}
+
+                  <details className="more" style={{ marginTop: 12 }}>
+                    <summary>Show full 432-receptor barcode &amp; data export</summary>
+                    <div className="body" style={{ maxWidth: "none", paddingTop: 10 }}>
+                      <ReceptorGrid
+                        receptors={data.receptors}
+                        values={gridValues}
+                        columns={36}
+                        cell={11}
+                        onSelect={(g) => go(`/receptors/${g}`)}
+                        label={`Receptor barcode for ${catalogOdorant.name}`}
+                        showClassLabels
+                      />
+                      <div style={{ marginTop: 8 }}>
+                        <GridLegend compact />
+                      </div>
+                      <ExportButtons
+                        acts={sim.acts}
+                        meta={{
+                          stimulus: catalogOdorant.name,
+                          kind: "odorant",
+                          provenance: "measured",
+                          concentration: sim.conc,
+                          inchikey: catalogOdorant.inchikey,
+                          smiles: catalogOdorant.smiles,
+                          genotypes: profile.genotypes,
+                        }}
+                      />
+                    </div>
+                  </details>
+                </section>
+              )}
+            </>
+          ) : (
+            /* CUSTOM / DRAWN MOLECULE SMELL RESULT */
+            <>
+              <section className="panel smell-hero" aria-label="Predicted smell of drawn or custom molecule">
+                <div className="smell-mol-header">
+                  <div className="smell-mol-box">
+                    {smilesInput.trim() ? (
+                      <Molecule smiles={smilesInput} name={customName} width={164} height={112} />
+                    ) : (
+                      <span className="tiny muted">Draw or paste a molecule</span>
+                    )}
+                  </div>
+                  <div className="smell-title-block">
+                    <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                      <span className="eyebrow">How it smells</span>
+                      <Prov kind={prediction?.exactDescriptorMatch ? "measured" : "predicted"} />
+                    </div>
+                    <h1>{prediction?.exactDescriptorMatch?.name ?? (customName || "Custom molecule")}</h1>
+                    {prediction && (
+                      <div className="tiny muted mono">
+                        {prediction.smiles}
+                        {prediction.inchikey && <> · {prediction.inchikey}</>}
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                {status.kind === "loading" && <p className="small muted">{status.what}…</p>}
+                {status.kind === "error" && (
+                  <p className="note accent small" style={{ marginTop: 8 }}>
+                    {status.message}
+                  </p>
+                )}
+
+                {matchingCatalogOdorant && (
+                  <div className="note accent small" style={{ marginBottom: 12 }}>
+                    This molecule is in our full receptor catalog as <strong>{matchingCatalogOdorant.name}</strong>.{" "}
+                    <button
+                      type="button"
+                      className="linklike"
+                      onClick={() => selectCatalog(matchingCatalogOdorant.id)}
+                    >
+                      View full human panel &amp; M2OR dataset →
+                    </button>
+                  </div>
+                )}
+
+                {prediction && status.kind === "ready" && (
+                  <>
+                    {/* Exact recorded expert odor labels if in the 3,522-molecule Leffingwell set */}
+                    {prediction.exactDescriptorMatch && (
+                      <div className="smell-banner" style={{ marginBottom: 14 }}>
+                        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
+                          <span className="eyebrow">Recorded expert odor notes</span>
+                          <Prov kind="measured" />
+                        </div>
+                        <div className="smell-words-lg">
+                          {prediction.exactDescriptorMatch.labels.map((w, i) => (
+                            <span key={w} className={`smell-pill${i < 3 ? " primary" : ""}`}>
+                              {w}
+                            </span>
+                          ))}
+                        </div>
+                        <div className="source-line" style={{ marginTop: 8 }}>
+                          Exact match in Leffingwell PMP 2001 fragrance database (<strong>{prediction.exactDescriptorMatch.name}</strong>)
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Structure-predicted smell profile (always computed out-of-sample from chemical fingerprint) */}
+                    <div className={prediction.exactDescriptorMatch ? "" : "smell-banner"}>
+                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
+                        <span className="eyebrow">
+                          {prediction.exactDescriptorMatch
+                            ? "Structure-predicted odor profile (out-of-sample)"
+                            : "Predicted odor character"}
+                        </span>
+                        <Prov kind="predicted" />
+                      </div>
+
+                      {prediction.descriptors.length > 0 ? (
+                        <>
+                          {!prediction.exactDescriptorMatch && (
+                            <div className="smell-words-lg" style={{ marginBottom: 12 }}>
+                              {prediction.descriptors.slice(0, 6).map((d, i) => (
+                                <span key={d.label} className={`smell-pill${i < 3 ? " primary" : ""}`}>
+                                  {d.label} <small>{Math.round(d.weight * 100)}%</small>
+                                </span>
+                              ))}
+                            </div>
+                          )}
+                          <div className="bars" style={{ maxWidth: 520 }}>
+                            {prediction.descriptors.slice(0, 7).map((d) => (
+                              <div className="row" key={d.label}>
+                                <span>{d.label}</span>
+                                <span className="bar">
+                                  <span style={{ width: `${Math.min(100, d.weight * 100)}%` }} />
+                                </span>
+                                <span className="num">{Math.round(d.weight * 100)}%</span>
+                              </div>
+                            ))}
+                          </div>
+                          <div className="source-line" style={{ marginTop: 8 }}>
+                            Tanimoto similarity-weighted odor profile across the {prediction.descriptorNeighbours.length} closest
+                            molecules in the 3,522-molecule Leffingwell odor atlas (2048-bit Morgan fingerprints, chirality-aware).
+                          </div>
+                        </>
+                      ) : (
+                        <p className="small muted">
+                          No close structural neighbour in the 3,522-molecule fragrance database to infer odor descriptors.
+                        </p>
+                      )}
+                    </div>
+
+                    {/* Closest smelling reference molecules */}
+                    {prediction.descriptorNeighbours.length > 0 && (
+                      <div style={{ marginTop: 16, paddingTop: 14, borderTop: "1px solid var(--line)" }}>
+                        <div className="eyebrow" style={{ marginBottom: 8 }}>
+                          Smells similar to (nearest structural neighbours)
+                        </div>
+                        <div className="neighbour-cards">
+                          {prediction.descriptorNeighbours.slice(0, 4).map((n) => (
+                            <button
+                              key={n.molecule.inchikey}
+                              type="button"
+                              className="neighbour-card"
+                              onClick={() => {
+                                setSmilesInput(n.molecule.smiles);
+                                setCustomName(n.molecule.name);
+                                void runPredict(n.molecule.smiles, n.molecule.name);
+                              }}
+                            >
+                              <div className="neighbour-mol">
+                                <Molecule smiles={n.molecule.smiles} name={n.molecule.name} width={104} height={64} />
+                              </div>
+                              <div className="neighbour-info">
+                                <strong>{n.molecule.name}</strong>
+                                <span className="tiny muted mono">{Math.round(n.similarity * 100)}% similar</span>
+                                <span className="tiny">{(n.molecule.labels ?? []).slice(0, 4).join(", ")}</span>
+                              </div>
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </>
+                )}
+              </section>
+
+              {/* Predicted Human Receptors for Custom Molecule */}
+              {prediction && status.kind === "ready" && (
+                <section className="panel" aria-label="Predicted human olfactory receptors">
+                  <div className="panel-title">
+                    <div>
+                      <h2>Predicted human receptors</h2>
+                      <span className="tiny muted">
+                        {predictedReceptors.length} OR{predictedReceptors.length === 1 ? "" : "s"} above threshold (654 M2OR reference
+                        ligands + 31 cross-validated receptor models)
+                      </span>
+                    </div>
+                    <Prov kind="predicted" />
+                  </div>
+
+                  {prediction.exactReceptorMatch && (
+                    <p className="note small" style={{ marginBottom: 10 }}>
+                      <strong>Recorded in M2OR</strong> ({prediction.exactReceptorMatch.name}, tested on{" "}
+                      {prediction.exactReceptorMatch.n_tested} ORs):{" "}
+                      {prediction.exactReceptorMatch.agonists.length > 0
+                        ? prediction.exactReceptorMatch.agonists.map((a) => a.r).join(", ")
+                        : "no agonists found in tested subset"}
+                      .
+                    </p>
+                  )}
+
+                  {predictedReceptors.length > 0 ? (
+                    <ul className="active-list" style={{ maxWidth: 560 }}>
+                      {predictedReceptors.slice(0, 6).map((r) => (
+                        <li key={r.receptor}>
+                          <button className="gene" onClick={() => go(`/receptors/${r.receptor}`)}>
+                            {r.receptor}
+                          </button>
+                          <span className="meter" aria-hidden>
+                            <span style={{ width: `${r.combined.score * 100}%`, background: pal.ramp(r.combined.score) }} />
+                          </span>
+                          <span className="tiny num">
+                            {r.combined.score.toFixed(2)} ({r.combined.from})
+                            {r.logEc50 !== null ? ` · ~${formatConc(10 ** r.logEc50)}` : ""}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className="small muted">
+                      No individual receptor exceeded the confidence threshold ({SCORE_THRESHOLD}), though odor notes above are
+                      inferred from the broader 3,522-molecule smell library.
+                    </p>
+                  )}
+
+                  {sim && predictedReceptors.length > 0 && (
+                    <details className="more" style={{ marginTop: 12 }}>
+                      <summary>Show predicted 432-receptor barcode &amp; export</summary>
+                      <div className="body" style={{ maxWidth: "none", paddingTop: 10 }}>
+                        <ReceptorGrid
+                          receptors={data.receptors}
+                          values={gridValues}
+                          columns={36}
+                          cell={11}
+                          onSelect={(g) => go(`/receptors/${g}`)}
+                          label={`Predicted receptor pattern for ${customName}`}
+                          showClassLabels
+                        />
+                        <div style={{ marginTop: 8 }}>
+                          <GridLegend compact />
+                        </div>
+                      </div>
+                    </details>
+                  )}
+                </section>
+              )}
+            </>
+          )}
+
+          {/* OPTIONAL ON-DEMAND NEURAL SIMULATION ("if need to show simulation then open it") */}
+          {sim && (sourceMode === "catalog" || predictedReceptors.length > 0) && (
+            <section className="panel sim-launcher" aria-label="Optional neural pathway simulation">
+              <div className="sim-launcher-row">
+                <div>
+                  <h2 style={{ marginBottom: 2 }}>Step-by-step neural pathway simulation</h2>
+                  <p className="tiny muted" style={{ margin: 0 }}>
+                    Optional: inspect nasal airflow sorption, GPCR binding, ciliary cAMP/Ca²⁺/ANO2 currents, OSN spikes,
+                    glomeruli, and olfactory cortex.
+                  </p>
+                </div>
+                <div className="sim-launcher-actions">
+                  <button
+                    type="button"
+                    className="btn"
+                    aria-expanded={showSimDrawer}
+                    onClick={() => setShowSimDrawer((v) => !v)}
+                  >
+                    {showSimDrawer ? "Hide simulation" : "Show simulation"}
+                  </button>
+                  <button type="button" className="btn btn-small" onClick={openFullSimulator}>
+                    Full simulator →
+                  </button>
+                </div>
+              </div>
+
+              {showSimDrawer && (
+                <Suspense fallback={<div className="skel skel-stage" style={{ marginTop: 12 }} />}>
+                  <LazyInlineSimulation sim={sim} odorantId={activeTargetId} profile={profile} />
+                </Suspense>
+              )}
+            </section>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
