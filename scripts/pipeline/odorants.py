@@ -36,13 +36,22 @@ SEEDS = [
     dict(id="s-carvone", name="(S)-(+)-carvone", pubchem="(S)-(+)-carvone", claimed=["OR1A1"]),
 ]
 
-# Common fragrance materials chosen from the data (most human ORs tested and
-# most agonists in M2OR) to make the combinatorial pattern rich.
+# Common fragrance materials and mechanistically important odorants chosen from
+# M2OR and recent structural/pharmacological literature (OR6A2 covalent aldehydes,
+# OR1D2 undecanal antagonism, broadly tested terpenes, ketones and lactones/coumarins).
 EXTRAS = [
     dict(id="isoeugenol", name="isoeugenol", pubchem="isoeugenol", claimed=[]),
     dict(id="geranyl-acetate", name="geranyl acetate", pubchem="geranyl acetate", claimed=[]),
     dict(id="l-menthol", name="(−)-menthol", pubchem="(-)-menthol", claimed=[]),
     dict(id="phenylacetaldehyde", name="phenylacetaldehyde", pubchem="phenylacetaldehyde", claimed=[]),
+    dict(id="octanal", name="octanal", pubchem="octanal", claimed=["OR6A2", "OR1A1", "OR2W1"]),
+    dict(id="nonanal", name="nonanal", pubchem="nonanal", claimed=["OR6A2", "OR2W1"]),
+    dict(id="trans-2-decenal", name="(E)-2-decenal", pubchem="(E)-2-decenal", claimed=["OR6A2"]),
+    dict(id="undecanal", name="undecanal", pubchem="undecanal", claimed=["OR1D2", "OR2T4"]),
+    dict(id="linalool", name="linalool", pubchem="linalool", claimed=["OR1C1", "OR1N2"]),
+    dict(id="citral", name="citral", pubchem="citral", claimed=["OR1D2"]),
+    dict(id="coumarin", name="coumarin", pubchem="coumarin", claimed=["OR1C1", "OR2B11", "OR5P3"]),
+    dict(id="acetophenone", name="acetophenone", pubchem="acetophenone", claimed=["OR2W1", "OR5P3"]),
 ]
 
 
@@ -95,7 +104,7 @@ def load_dravnieks() -> pd.DataFrame:
     stim = pd.read_csv(d / "stimuli.csv")
     mol = pd.read_csv(d / "molecules.csv")
     df = beh.merge(stim[["Stimulus", "CID", "Conc", "Name"]], on="Stimulus").merge(
-        mol[["CID", "IsomericSMILES"]], on="CID", how="left")
+        mol[["CID", "IsomericSMILES"]], on="CID", how="left").copy()
     df["inchikey"] = df["IsomericSMILES"].map(inchikey)
     return df
 

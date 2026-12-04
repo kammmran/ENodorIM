@@ -6,11 +6,11 @@
 
 import type { PairRecord } from "../data/types";
 
-export type DataState = "agonist" | "non_agonist" | "inconclusive" | "untested";
+export type DataState = "agonist" | "antagonist" | "non_agonist" | "inconclusive" | "untested";
 
 /**
- * Evidence behind an agonist:
- *  - "dose-response": tested across concentrations with a fitted response (EC50 or censored)
+ * Evidence behind an agonist (or characterized antagonist):
+ *  - "dose-response": tested across concentrations with a fitted response (EC50, IC50 or censored)
  *  - "confirmed": screening, responsive in ≥ 2 results or at ≥ 2 concentrations
  *  - "single": one positive screening result
  */
@@ -29,6 +29,7 @@ export function evidenceTier(pair: PairRecord): EvidenceTier | null {
 
 export const STATE_LABEL: Record<DataState, string> = {
   agonist: "Responds",
+  antagonist: "Antagonist (blocks response)",
   non_agonist: "Tested, no response",
   inconclusive: "Tested, results disagree",
   untested: "Not tested",

@@ -31,7 +31,14 @@ export function CortexScene({ p, sim, reduced, pal }: SceneProps) {
         <Label x={0} y={0} text="Primary olfactory cortex" pal={pal} weight={600} size={12} />
         <Label x={0} y={17} text="Direct input from the olfactory bulb — no thalamic relay first" pal={pal} muted size={10.5} />
       </g>
-      <Label x={16} y={VB.h - 14} text="Lateral view, front to the left; deep structures projected. Brightness follows the model's bulb output (schematic)." pal={pal} muted size={10} />
+      <Label
+        x={16}
+        y={VB.h - 14}
+        text={`Piriform recurrent inhibition yields concentration-stabilised identity signal ${(sim.piriformIdentity * 100).toFixed(0)}%, while AON/tubercle track bulbar intensity (schematic).`}
+        pal={pal}
+        muted
+        size={10}
+      />
     </svg>
   );
 }

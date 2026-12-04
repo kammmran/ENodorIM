@@ -22,12 +22,32 @@ HGNC_URL = "https://storage.googleapis.com/public-download-files/hgnc/tsv/tsv/hg
 _OR_SYMBOL = re.compile(r"^OR(\d+)([A-Z]+)(\d+)(P?)$")
 
 # Experimental structures shown in the 3D viewer. Values checked against
-# RCSB (data.rcsb.org) on 2026-10-07.
+# RCSB (data.rcsb.org) through 2026-12.
 STRUCTURES = [
     dict(pdb="8F76", receptor="OR51E2", ligand="propionate", ligand_id="PPI", method="cryo-EM", resolution=3.1,
          doi="10.1038/s41586-023-05798-y", note="Native human receptor with miniGs399."),
+    dict(pdb="9LE0", receptor="bmOR6A2", ligand="octanal", ligand_id="OYA", method="cryo-EM", resolution=2.54,
+         doi="10.1016/j.cell.2025.12.017",
+         note="Engineered pocket-matched human OR6A2 bound to octanal via reversible covalent Schiff base at Lys157 (4.60) with mini-Golf."),
+    dict(pdb="9LE1", receptor="bmOR6A2", ligand="nonanal", ligand_id="A1FG3", method="cryo-EM", resolution=3.3,
+         doi="10.1016/j.cell.2025.12.017",
+         note="Engineered pocket-matched human OR6A2 bound to nonanal with mini-Golf."),
+    dict(pdb="9LE2", receptor="bmOR6A2", ligand="(E)-2-decenal", ligand_id="A1EJH", method="cryo-EM", resolution=3.33,
+         doi="10.1016/j.cell.2025.12.017",
+         note="Engineered pocket-matched human OR6A2 bound to trans-2-decenal with mini-Golf."),
+    dict(pdb="9LDW", receptor="consOR6", ligand="α-hexylcinnamaldehyde", ligand_id=None, method="cryo-EM", resolution=2.62,
+         doi="10.1016/j.cell.2025.12.017",
+         note="Engineered consensus class II receptor (family 6) bound to α-hexylcinnamaldehyde with mini-Golf."),
+    dict(pdb="9LDV", receptor="consOR6", ligand=None, ligand_id=None, method="cryo-EM", resolution=2.78,
+         doi="10.1016/j.cell.2025.12.017",
+         note="Engineered consensus class II receptor (family 6), apo state with mini-Golf."),
+    dict(pdb="9WPM", receptor="ConsOR5", ligand=None, ligand_id=None, method="cryo-EM", resolution=2.6,
+         doi="10.1016/j.cell.2025.12.018",
+         note="Engineered consensus class II receptor (family 5), apo state with Gs."),
     dict(pdb="8HTI", receptor="OR52cs", ligand="octanoic acid", ligand_id="OCA", method="cryo-EM", resolution=2.97,
          doi="10.1038/s41467-023-43983-9", note="Consensus OR52 sequence (class I); not a single human gene."),
+    dict(pdb="8W77", receptor="OR52cs", ligand=None, ligand_id=None, method="cryo-EM", resolution=3.61,
+         doi="10.1038/s41467-023-43983-9", note="Consensus OR52 in ligand-free apo state showing the open TM5–TM6 entry cleft."),
     dict(pdb="8UXV", receptor="consOR51", ligand=None, ligand_id=None, method="cryo-EM", resolution=3.2,
          doi="10.1038/s41586-024-08126-0", note="Engineered consensus class I receptor, no ligand, with mini-Gs."),
     dict(pdb="8UXY", receptor="consOR1", ligand="L-menthol", ligand_id="XUQ", method="cryo-EM", resolution=3.3,
@@ -37,7 +57,9 @@ STRUCTURES = [
     dict(pdb="8UYQ", receptor="consOR4", ligand="2-methylthiazoline", ligand_id="XVT", method="cryo-EM", resolution=3.5,
          doi="10.1038/s41586-024-08126-0", note="Engineered consensus class II receptor (family 4)."),
 ]
-NATIVE_STRUCTURES = {"OR51E2": "8F76"}
+# OR51E2 has a native wild-type human cryo-EM structure (8F76); OR6A2 has a
+# pocket-matched engineered human OR6A2 cryo-EM structure (9LE0, noted in UI).
+NATIVE_STRUCTURES = {"OR51E2": "8F76", "OR6A2": "9LE0"}
 
 
 def load_hgnc() -> pd.DataFrame:

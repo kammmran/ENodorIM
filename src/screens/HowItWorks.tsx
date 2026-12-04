@@ -19,6 +19,7 @@ const SECTIONS: { id: string; title: string; subs?: { id: string; title: string 
     id: "simulation",
     title: "The simulation",
     subs: [
+      { id: "sorption", title: "Nasal airflow & sorption" },
       { id: "activation", title: "Receptor activation" },
       { id: "neuron", title: "Sensory neuron" },
       { id: "bulb", title: "Olfactory bulb" },
@@ -146,10 +147,20 @@ export function HowItWorks() {
             alleles rather than merged into the gene.
           </li>
           <li>
-            <strong>Structures:</strong> experimental cryo-EM structures from RCSB PDB (8F76 for OR51E2), otherwise AlphaFold
-            DB models clearly labelled predicted (<Cite doi="10.1093/nar/gkad1011" />). Binding-pocket contacts are measured
-            from the deposited coordinates rather than paraphrased from a paper; generic residue numbers come from GPCRdb (
-            <Cite doi="10.1093/nar/gkae1065" />).
+            <strong>Structures:</strong> 13 experimental cryo-EM structures from RCSB PDB — including bundled{" "}
+            <span className="mono">8F76</span> for native human OR51E2 (<Cite doi="10.1038/s41586-023-05798-y" />) and{" "}
+            <span className="mono">9LE0</span> for pocket-matched human OR6A2 bound to octanal via a reversible covalent Schiff
+            base at Lys157<sup>4.60</sup> with mini-Gαolf (<Cite doi="10.1016/j.cell.2025.12.017" />), plus OR52cs (
+            <Cite doi="10.1038/s41467-023-43983-9" />), consOR1/2/4/51 (<Cite doi="10.1038/s41586-024-08126-0" />) and ConsOR5 (
+            <Cite doi="10.1016/j.cell.2025.12.018" />) — otherwise AlphaFold DB models clearly labelled predicted (
+            <Cite doi="10.1093/nar/gkad1011" />). Binding-pocket contacts are measured directly from the deposited mmCIF
+            coordinates; generic residue numbers come from GPCRdb (<Cite doi="10.1093/nar/gkae1065" />).
+          </li>
+          <li>
+            <strong>Physicochemical transport &amp; human thresholds:</strong> nasal air–mucus partition coefficients (
+            <Cite doi="10.1523/jneurosci.3736-13.2014" />), experimental hydration free energies (<Cite doi="10.1007/s10822-014-9747-x" />),
+            vapor pressures and boiling points (<Cite doi="10.1073/pnas.2116576119" />), and human gas-phase odor detection
+            thresholds (<Cite doi="10.1093/chemse/bjr094" />).
           </li>
           <li>
             <strong>Percepts:</strong> Leffingwell expert labels (CC BY-NC), Dravnieks' atlas (1985) and Keller &amp;
@@ -161,47 +172,67 @@ export function HowItWorks() {
 
         <h2 id="simulation">The simulation</h2>
 
+        <h3 id="sorption">
+          Nasal airflow and mucus sorption <Prov kind="measured" /> <Prov kind="schematic" />
+        </h3>
+        <p>
+          Inhaled volatile molecules partition from air into nasal mucus according to{" "}
+          <span className="mono">K_am = C_air / C_mucus = 10^(log K_am)</span> (<Cite doi="10.1523/jneurosci.3736-13.2014" />;{" "}
+          <Cite doi="10.1007/s10822-014-9747-x" />). Highly water/mucus-soluble odorants (<span className="mono">log K_am ≤ −3.5</span>)
+          partially sorb onto upstream respiratory turbinates at rest (150 mL/s), whereas active sniffing (480 mL/s) increases
+          fraction delivered to the dorsal olfactory cleft. Implied gas-phase ppmv is compared against vapor saturation (
+          <Cite doi="10.1073/pnas.2116576119" />) and measured human odor detection thresholds (<Cite doi="10.1093/chemse/bjr094" />).
+        </p>
+
         <h3 id="activation">
           Receptor activation <Prov kind="measured" />
         </h3>
         <p>
-          With a measured EC50: <span className="mono">a = C / (EC50 + C)</span>, a Hill curve with coefficient 1, since M2OR
-          gives no Hill coefficients. Where several papers report an EC50 the median is used and all values are listed.
-          Agonists known only from screening switch on at a fixed qualitative level ({QUALITATIVE_LEVEL}) at and above the
-          lowest concentration that gave a response; an EC50 fitted above the tested range gives {CENSORED_LEVEL}. Mark size
-          in the barcode encodes the evidence behind each agonist: dose–response, confirmed screening, or a single screening
-          hit.
+          With a measured EC50: <span className="mono">a = e · Cⁿ / (EC50ⁿ + Cⁿ)</span>, using <span className="mono">n = 1</span>{" "}
+          and <span className="mono">e = 1</span> unless continuous multi-point dose–response curves in{" "}
+          <span className="mono">mainland_2015/DR.tsv</span> (<Cite doi="10.1038/sdata.2015.2" />) provide a fitted Hill slope{" "}
+          <span className="mono">n</span> and relative maximal efficacy <span className="mono">e ∈ (0, 1]</span>. Competitive
+          antagonists (such as undecanal at OR1D2; <Cite doi="10.1126/science.1080376" />) give zero response alone and carry their
+          IC50 into mixture competition. Where several papers report an EC50 the median is used and all values are listed. Agonists
+          known only from screening switch on at a fixed qualitative level ({QUALITATIVE_LEVEL}) at and above the lowest
+          concentration that gave a response; an EC50 fitted above the tested range gives {CENSORED_LEVEL}.
         </p>
 
         <h3 id="neuron">
           Sensory neuron <Prov kind="schematic" />
         </h3>
         <p>
-          Five coupled equations: receptor drive → Gαolf and adenylyl cyclase III (τ = {PARAMS.tauG} ms) → cAMP (synthesis,
-          PDE1C breakdown) → CNG channel opening (Hill {PARAMS.h}, sensitivity lowered by Ca²⁺–calmodulin, τ ={" "}
-          {PARAMS.tauCaM} ms) → Ca²⁺ (NCKX4 extrusion, τ = {PARAMS.tauCa} ms) → ANO2 chloride current, carrying up to{" "}
-          {Math.round((PARAMS.gCl / (PARAMS.gCl + 1)) * 100)}% of the receptor current → depolarisation → firing up to{" "}
-          {PARAMS.fMax} Hz. The shapes — delay, amplification, adaptation, termination — follow{" "}
-          <Cite doi="10.1085/jgp.201110645" />; the parameter values are illustrative, not fitted to any recording.
+          A coupled biophysical ODE cascade integrated by 4th-order Runge–Kutta (RK4): receptor drive (sustained step or 2.5 Hz
+          respiratory sniff pulses) → Gαolf and adenylyl cyclase III (τ = {PARAMS.tauG} ms) → intraciliary cAMP (ACIII synthesis
+          attenuated by slow CaMKII feedback, τ = {PARAMS.tauCaMK} ms; breakdown by Ca²⁺–calmodulin-stimulated PDE1C) → CNG channel
+          opening (Hill {PARAMS.h}, desensitised by Ca²⁺–calmodulin, τ = {PARAMS.tauCaM} ms) → intraciliary Ca²⁺ (NCKX4 extrusion,
+          τ = {PARAMS.tauCa} ms) → ANO2 chloride efflux carrying up to {Math.round((PARAMS.gCl / (PARAMS.gCl + 1)) * 100)}% of the
+          transduction current → conductance-based membrane potential ({PARAMS.vRestMv} mV to {PARAMS.vRevMv} mV) with somatic
+          spike-frequency adaptation and a {PARAMS.refractoryMs} ms refractory bound (≤ {PARAMS.fMax} Hz). Formulations follow{" "}
+          <Cite doi="10.1073/pnas.0504099102" />, <Cite doi="10.1038/srep01251" /> and <Cite doi="10.1085/jgp.201110645" />.
         </p>
 
         <h3 id="bulb">
           Olfactory bulb <Prov kind="schematic" />
         </h3>
         <p>
-          One glomerulus per receptor type receives that neuron type's mean firing rate, and lateral inhibition subtracts a
-          weighted surround to sharpen the pattern. The layout is not anatomical: which human receptor maps to which
-          glomerulus is unknown, and humans have more than 5,500 glomeruli per bulb, roughly 16 per receptor type (
-          <Cite doi="10.1371/journal.pone.0002640" />).
+          One glomerulus per receptor type receives that neuron type's mean firing rate. Processing proceeds in two stages:
+          layout-independent global divisive normalisation across the glomerular pool via short-axon and periglomerular
+          interneurons (<Cite doi="10.1016/j.neuron.2010.04.009" />; <Cite doi="10.1016/j.neuron.2015.06.019" />), followed by
+          mitral–granule contrast enhancement that increases Treves–Rolls population sparseness without erasing broadly tuned
+          odorants. Humans have more than 5,500 glomeruli per bulb, roughly 16 per receptor type (
+          <Cite doi="10.1371/journal.pone.0002640" />); the spatial layout is schematic.
         </p>
 
         <h3 id="cortex">
           Cortex and perception <Prov kind="schematic" />
         </h3>
         <p>
-          Region brightness follows the total bulb output (half-saturation {CORTEX_HALF}); detection compares total neuron
-          drive against a threshold of {DETECTION_THRESHOLD}. These are explanatory outputs, not measured activity. The words
-          shown as the percept always come from human perception datasets and are never computed from the animation.
+          Anterior olfactory nucleus and olfactory tubercle track total bulbar output (half-saturation {CORTEX_HALF}), whereas
+          piriform cortex applies recurrent global feedback inhibition that truncates late glomerular recruitment to yield a more
+          concentration-invariant sparse identity code (<Cite doi="10.1126/science.aat6904" />; pathway connectivity from{" "}
+          <Cite doi="10.7554/elife.47177" />). Detection compares total neuron drive against a threshold of {DETECTION_THRESHOLD}.
+          The words shown as the percept always come from human perception datasets and are never computed from the animation.
         </p>
 
         <h2 id="who">Who is smelling</h2>
@@ -332,22 +363,27 @@ export function HowItWorks() {
           Mixtures <Prov kind="schematic" />
         </h2>
         <p>
-          On the <a href="#/mixtures">mixtures</a> screen, components compete for the same binding site on each receptor. For
-          agonists of equal efficacy at concentrations C<sub>i</sub> with potencies EC50<sub>i</sub>, the response is
-          Σ(C<sub>i</sub>/EC50<sub>i</sub>) / (1 + Σ(C<sub>i</sub>/EC50<sub>i</sub>)). Writing C<sub>i</sub> = f<sub>i</sub>·C
-          turns that into an ordinary Hill curve with an effective EC50<sub>mix</sub> = 1 / Σ(f<sub>i</sub>/EC50<sub>i</sub>),
-          so a mixture collapses to a single stimulus and every later stage runs on it unchanged.
+          On the <a href="#/mixtures">mixtures</a> screen, agonists and competitive antagonists compete for the orthosteric pocket
+          of each receptor (<Cite doi="10.1073/pnas.1813230116" />; <Cite doi="10.7554/elife.34958" />). For ligands at
+          concentrations C<sub>i</sub> = f<sub>i</sub>·C with binding potencies K<sub>i</sub> (EC50 or antagonist IC50) and
+          intrinsic efficacies e<sub>i</sub> ∈ [0, 1], activation is Σ(e<sub>i</sub>·C<sub>i</sub>/K<sub>i</sub>) / (1 + Σ(C
+          <sub>j</sub>/K<sub>j</sub>)), which collapses to an effective Hill curve with EC50<sub>mix</sub> = 1 / Σ(f<sub>j</sub>/K
+          <sub>j</sub>) and maximal efficacy e<sub>mix</sub> = Σ(e<sub>i</sub>·f<sub>i</sub>/K<sub>i</sub>) / Σ(f<sub>j</sub>/K
+          <sub>j</sub>).
         </p>
-        <p>Two consequences are worth seeing on screen:</p>
+        <p>Three consequences are visible on screen:</p>
         <ul>
           <li>
-            At a fixed <em>total</em> concentration a mixture is never more potent than its best single component, because
-            adding a weaker partner dilutes the stronger one.
+            At a fixed <em>total</em> concentration an equal-efficacy mixture is never more potent than its best single component,
+            because adding a weaker partner dilutes the stronger one.
           </li>
           <li>
-            A component's share of a receptor's drive follows its potency there, not its share of the mixture. In a 1:1:1
-            mixture of the two carvone enantiomers and guaiacol, the (R) form supplies about 90% of the drive at OR1A1 while
-            the (S) form supplies about 80% at OR2W1.
+            When a competitive antagonist (e<sub>i</sub> = 0, such as undecanal at OR1D2; <Cite doi="10.1126/science.1080376" />) or
+            a partial agonist (e<sub>i</sub> &lt; 1) competes with a full agonist, e<sub>mix</sub> drops below 1 and suppresses
+            receptor activation even when the agonist's own concentration is held constant.
+          </li>
+          <li>
+            A component's share of a receptor's drive follows its potency and efficacy there, not its share of the mixture.
           </li>
         </ul>
 

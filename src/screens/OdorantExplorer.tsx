@@ -3,19 +3,20 @@ import { useData } from "../data/load";
 import type { PairRecord } from "../data/types";
 import { formatConc } from "../model/activation";
 import { EVIDENCE_LABEL, STATE_LABEL, evidenceTier } from "../model/evidence";
+import { formatPpm } from "../model/sorption";
 import { go } from "../state/router";
 import { useStore } from "../state/store";
 import { ConcentrationSlider, OdorantSelect } from "../ui/Controls";
 import { Molecule } from "../ui/Molecule";
 import { PerceptPanel } from "../ui/Percept";
 import { DoseResponse } from "../ui/Plots";
-import { CiteList, Prov } from "../ui/Refs";
+import { Cite, CiteList, Prov } from "../ui/Refs";
 import { ExportButtons } from "../ui/ExportButtons";
 import { ShareButton } from "../ui/ShareLink";
 import { useSimulation } from "./simulationParts";
 
 type SortKey = "status" | "ec50" | "receptor";
-const STATUS_RANK: Record<string, number> = { agonist: 0, inconclusive: 1, non_agonist: 2 };
+const STATUS_RANK: Record<string, number> = { agonist: 0, antagonist: 1, inconclusive: 2, non_agonist: 3 };
 
 export function OdorantExplorer({ id }: { id?: string }) {
   const data = useData();
@@ -29,7 +30,15 @@ export function OdorantExplorer({ id }: { id?: string }) {
   const sim = useSimulation(odorantId, logConc, profile);
   const [selected, setSelected] = useState<string | null>(null);
   const [sort, setSort] = useState<SortKey>("status");
-  const curves = pairs.filter((p) => p.status === "agonist" && p.log_ec50 !== undefined).map((p) => ({ receptor: p.receptor, ec50: 10 ** p.log_ec50! }));
+  const curves = pairs
+    .filter((p) => p.status === "agonist" && p.log_ec50 !== undefined)
+    .map((p) => ({
+      receptor: p.receptor,
+      ec50: 10 ** p.log_ec50!,
+      hillN: p.hill_n,
+      efficacy: p.efficacy,
+      drPoints: p.dr_points,
+    }));
   const rows = useMemo(() => {
     const r = [...pairs];
     const ec = (p: PairRecord) => p.log_ec50 ?? p.log_ec50_gt ?? 99;
@@ -111,9 +120,60 @@ export function OdorantExplorer({ id }: { id?: string }) {
             <p className="small" style={{ marginTop: 10 }}>
               Tested on <strong>{pairs.length - n("inconclusive")}</strong> receptors: <strong>{n("agonist")}</strong> respond (
               {tiers.filter((t) => t === "dose-response").length} dose–response, {tiers.filter((t) => t === "confirmed").length} confirmed screening,{" "}
-              {tiers.filter((t) => t === "single").length} single screening hits), {n("non_agonist")} do not, {n("inconclusive")} disagree.{" "}
-              {data.receptors.length - pairs.length} receptors were never tested.
+              {tiers.filter((t) => t === "single").length} single screening hits),{" "}
+              {n("antagonist") > 0 && (
+                <>
+                  <strong>{n("antagonist")}</strong> competitive antagonist{n("antagonist") === 1 ? "" : "s"},{" "}
+                </>
+              )}
+              {n("non_agonist")} do not, {n("inconclusive")} disagree. {data.receptors.length - pairs.length} receptors were never tested.
             </p>
+            {odorant.physics && (
+              <div className="card-section">
+                <h3>
+                  Nasal transport &amp; physicochemical profile <Prov kind={odorant.physics.kam_provenance} />
+                </h3>
+                <dl className="kv tiny">
+                  <dt>Air/mucus log K</dt>
+                  <dd>
+                    <span className="mono">{odorant.physics.log_kam.toFixed(2)}</span> (mucus enrichment ~
+                    {(1 / 10 ** odorant.physics.log_kam).toExponential(1)}×) · {odorant.physics.sorption_zone} ·{" "}
+                    <Cite doi={odorant.physics.kam_doi} />
+                  </dd>
+                  <dt>Lipophilicity</dt>
+                  <dd>
+                    cLogP <span className="mono">{odorant.physics.log_p.toFixed(2)}</span> · TPSA{" "}
+                    <span className="mono">{odorant.physics.tpsa.toFixed(1)}</span> Å²
+                    {odorant.physics.dg_hyd_kcal !== null && (
+                      <>
+                        {" "}
+                        · ΔG<sub>hyd</sub> <span className="mono">{odorant.physics.dg_hyd_kcal}</span> kcal/mol
+                      </>
+                    )}
+                  </dd>
+                  {odorant.physics.vp_pa !== null && (
+                    <>
+                      <dt>Volatility</dt>
+                      <dd>
+                        Vapor pressure <span className="mono">{odorant.physics.vp_pa.toPrecision(3)}</span> Pa
+                        {odorant.physics.bp_c !== null && ` · BP ${odorant.physics.bp_c} °C`} (
+                        {odorant.physics.vp_provenance ?? "estimated"}; <Cite doi="10.1073/pnas.2116576119" />)
+                      </dd>
+                    </>
+                  )}
+                  {odorant.physics.odt_ppm !== null && odorant.physics.odt_doi && (
+                    <>
+                      <dt>Human ODT (air)</dt>
+                      <dd>
+                        <strong>{formatPpm(odorant.physics.odt_ppm)}</strong> (≈{" "}
+                        {odorant.physics.odt_mucus_M ? formatConc(odorant.physics.odt_mucus_M) : "–"} in equilibrium mucus;{" "}
+                        <Cite doi={odorant.physics.odt_doi} />)
+                      </dd>
+                    </>
+                  )}
+                </dl>
+              </div>
+            )}
           </div>
           <div className="panel">
             <div className="panel-title">
@@ -169,7 +229,13 @@ export function OdorantExplorer({ id }: { id?: string }) {
                         <td>{STATE_LABEL[p.status]}</td>
                         <td className="tiny">{tier ? EVIDENCE_LABEL[tier] : p.reason ?? "–"}</td>
                         <td className="num">
-                          {p.log_ec50 !== undefined ? formatConc(10 ** p.log_ec50) : p.log_ec50_gt !== undefined ? `> ${formatConc(10 ** p.log_ec50_gt)}` : "–"}
+                          {p.log_ec50 !== undefined
+                            ? formatConc(10 ** p.log_ec50)
+                            : p.log_ic50 !== undefined
+                              ? `IC50 ${formatConc(10 ** p.log_ic50)}`
+                              : p.log_ec50_gt !== undefined
+                                ? `> ${formatConc(10 ** p.log_ec50_gt)}`
+                                : "–"}
                           {p.ec50_below_assay_range && (
                             <abbr title="Fitted below the concentration range these cell assays test — an extrapolation of the curve fit, not a measured potency.">
                               {" "}?

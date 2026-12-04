@@ -1,4 +1,5 @@
 import { useId } from "react";
+import { formatPpm } from "../model/sorption";
 import { ComponentKey, Label, Leader, SchematicBadge, VB, type SceneProps } from "./common";
 import { allocateMarks, clamp01, cubicD, lerp, pathAt, rand, smooth, type Cubic } from "./geometry";
 
@@ -19,15 +20,19 @@ const FLOW_INF: Cubic[] = [
 const FLOWS = [FLOW_OLF, FLOW_MID, FLOW_INF];
 const N = 42;
 
-export function SniffScene({ p, mixture, reduced, pal }: SceneProps) {
+export function SniffScene({ p, sim, odorant, mixture, reduced, pal }: SceneProps) {
   const prog = reduced ? 1 : p;
+  const sorp = sim.sorption;
+  // Scale cleft-arriving molecules by upstream sorption retention (higher during active sniff for polar odorants).
+  const cleftCut = sorp ? Math.max(0.12, Math.min(0.45, 0.42 * sorp.cleftRetention)) : 0.34;
   // In a mixture every molecule belongs to a component, so each gets that
   // component's hue and the inhaled stream shows the ratio directly. The
   // molecules are shared out in proportion to the mixture fractions.
   const owner = mixture ? allocateMarks(mixture.components.map((c) => c.fraction), N) : null;
   const fillOf = (k: number) => (owner && mixture ? mixture.components[owner[k]].color : pal.ink);
   const molecules = Array.from({ length: N }, (_, k) => {
-    const lane = k % 3;
+    const rLane = rand(k + 91);
+    const lane = rLane < cleftCut ? 0 : rLane < 0.68 ? 1 : 2;
     const delay = rand(k) * 0.55;
     const u = clamp01((prog - delay) / 0.4);
     if (u <= 0) return null;
@@ -131,6 +136,16 @@ export function SniffScene({ p, mixture, reduced, pal }: SceneProps) {
           <Label x={16} y={10} text="odorant molecule in air" pal={pal} muted size={10} />
           <circle cx={176} cy={6} r={3.4} fill={pal.accent} />
           <Label x={186} y={10} text="dissolved in mucus" pal={pal} muted size={10} />
+          {sorp && odorant.physics && (
+            <Label
+              x={0}
+              y={28}
+              text={`Air ~${formatPpm(sorp.airPpm)} · log K(air/mucus) = ${odorant.physics.log_kam.toFixed(2)} (${odorant.physics.sorption_zone}) · cleft retention ${Math.round(sorp.cleftRetention * 100)}% at ${sorp.flowMlPerS} mL/s`}
+              pal={pal}
+              muted
+              size={10}
+            />
+          )}
         </g>
       )}
     </svg>

@@ -151,12 +151,17 @@ export function SpikeRaster({
   );
 }
 
+import type { DrPoint } from "../data/types";
+
 export interface Curve {
   receptor: string;
   ec50: number;
+  hillN?: number;
+  efficacy?: number;
+  drPoints?: DrPoint[];
 }
 
-/** Dose–response curves (Hill, n = 1) for every pair with a measured EC50. */
+/** Dose–response curves (Hill, with measured slope/efficacy and empirical points when available). */
 export function DoseResponse({
   curves,
   conc,
@@ -176,12 +181,13 @@ export function DoseResponse({
   const y = (a: number) => m.t + ih - a * ih;
   const [hoverX, setHoverX] = useState<number | null>(null);
   const pts = Array.from({ length: 121 }, (_, i) => lo + ((hi - lo) * i) / 120);
-  const path = (ec50: number) => line<number>().x((l) => x(l)).y((l) => y(hill(10 ** l, ec50)))(pts) ?? "";
+  const evalCurve = (c: Curve, l: number) => hill(10 ** l, c.ec50, c.hillN ?? 1, c.efficacy ?? 1);
+  const path = (c: Curve) => line<number>().x((l) => x(l)).y((l) => y(evalCurve(c, l)))(pts) ?? "";
   const ordered = [...curves].sort((a, b) => (a.receptor === selected ? 1 : b.receptor === selected ? -1 : 0));
   const hoverList =
     hoverX !== null
       ? curves
-          .map((c) => ({ r: c.receptor, a: hill(10 ** hoverX, c.ec50) }))
+          .map((c) => ({ r: c.receptor, a: evalCurve(c, hoverX) }))
           .sort((p, q) => q.a - p.a)
           .slice(0, 6)
       : [];
@@ -222,18 +228,38 @@ export function DoseResponse({
         </text>
         {ordered.map((c) => {
           const isSel = c.receptor === selected;
+          const d = path(c);
           return (
             <g key={c.receptor} onClick={() => onSelect?.(c.receptor)} style={{ cursor: onSelect ? "pointer" : "default" }}>
-              <path d={path(c.ec50)} fill="none" stroke="transparent" strokeWidth={10} />
-              <path d={path(c.ec50)} fill="none" stroke={isSel ? pal.accent : pal.axis} strokeWidth={isSel ? 2.5 : 1.5} />
+              <path d={d} fill="none" stroke="transparent" strokeWidth={10} />
+              <path d={d} fill="none" stroke={isSel ? pal.accent : pal.axis} strokeWidth={isSel ? 2.5 : 1.5} />
             </g>
           );
         })}
         {sel && (
           <g>
-            <circle cx={x(Math.log10(sel.ec50))} cy={y(0.5)} r={4.5} fill={pal.accent} stroke={pal.surface} strokeWidth={2} />
-            <text x={x(Math.log10(sel.ec50)) + 8} y={y(0.5) - 8} fontSize={11} fill={pal.ink} fontFamily="var(--font-mono)">
+            {sel.drPoints?.map((pt, idx) =>
+              pt.log_c >= lo && pt.log_c <= hi ? (
+                <g key={idx}>
+                  {pt.sem > 0 && (
+                    <line
+                      x1={x(pt.log_c)}
+                      x2={x(pt.log_c)}
+                      y1={y(Math.min(1, pt.a + pt.sem))}
+                      y2={y(Math.max(0, pt.a - pt.sem))}
+                      stroke={pal.accent}
+                      strokeWidth={1.2}
+                    />
+                  )}
+                  <circle cx={x(pt.log_c)} cy={y(pt.a)} r={3} fill={pal.surface} stroke={pal.accent} strokeWidth={1.5} />
+                </g>
+              ) : null,
+            )}
+            <circle cx={x(Math.log10(sel.ec50))} cy={y(0.5 * (sel.efficacy ?? 1))} r={4.5} fill={pal.accent} stroke={pal.surface} strokeWidth={2} />
+            <text x={x(Math.log10(sel.ec50)) + 8} y={y(0.5 * (sel.efficacy ?? 1)) - 8} fontSize={11} fill={pal.ink} fontFamily="var(--font-mono)">
               {sel.receptor} · EC50 {formatConc(sel.ec50)}
+              {sel.hillN !== undefined && sel.hillN !== 1 ? ` · n=${sel.hillN.toFixed(2)}` : ""}
+              {sel.efficacy !== undefined && sel.efficacy < 0.99 ? ` · e=${sel.efficacy.toFixed(2)}` : ""}
             </text>
           </g>
         )}

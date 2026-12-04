@@ -1,11 +1,18 @@
-// Schematic olfactory bulb: one glomerulus per receptor type.
+// Olfactory bulb circuit model: glomerular convergence, periglomerular/short-axon
+// global divisive normalisation, and mitral–granule contrast enhancement.
 //
-// Axons of OSNs that express the same receptor converge on glomeruli. Humans
-// have more than 5,500 glomeruli per bulb, about 16 per receptor type (Maresh
-// et al. 2008), and which human receptor maps to which glomerulus is not
-// known — so positions here are a layout, not anatomy. Lateral inhibition
-// (subtracting a weighted surround) sharpens the pattern; its form and
-// strength are illustrative.
+// Axons of OSNs expressing the same OR converge on ~16 glomeruli per bulb in
+// humans (>5,500 glomeruli total; Maresh et al. 2008, doi:10.1371/journal.pone.0002640).
+// Because the human OR → glomerulus spatial map is unknown, positions here are
+// a family-ordered schematic layout.
+//
+// Crucially, interglomerular gain control in the mammalian/insect bulb operates
+// broadly via short-axon and periglomerular interneuron networks implementing
+// divisive normalisation (Olsen, Bhandawat & Wilson, Neuron 2010,
+// doi:10.1016/j.neuron.2010.04.009; Banerjee et al., Neuron 2015,
+// doi:10.1016/j.neuron.2015.06.019; Cleland & Sethupathy 2006), followed by
+// granule-cell lateral inhibition that sharpens contrast without wiping out
+// broadly activating odorants.
 
 export interface GlomerulusPos {
   receptor: string;
@@ -39,31 +46,56 @@ export function bulbLayout(order: string[], rings = 4): GlomerulusPos[] {
 }
 
 export interface InhibitionOptions {
-  /** Weight of the surround (0 = off). Illustrative. */
+  /** Strength of mitral–granule surround/contrast subtraction (0 = off). */
   w?: number;
-  /** Width of the surround in layout units. Illustrative. */
+  /** Width of local surround kernel in layout units. */
   sigma?: number;
+  /** Strength of short-axon/periglomerular global divisive pool (Olsen & Wilson 2010). */
+  divisiveGain?: number;
+  /** Reference pool size for global divisive normalisation. */
+  poolScale?: number;
 }
 
 export function lateralInhibition(input: number[], pos: GlomerulusPos[], opts: InhibitionOptions = {}): number[] {
-  const w = opts.w ?? 0.6;
+  const w = opts.w ?? 0.42;
   const s2 = 2 * (opts.sigma ?? 0.12) ** 2;
+  const divGain = opts.divisiveGain ?? 0.85;
+  const poolScale = opts.poolScale ?? 12;
   const n = input.length;
   const out = new Array<number>(n).fill(0);
-  const active = input.map((x, i) => (x > 0 ? i : -1)).filter((i) => i >= 0);
+
+  const activeIdx: number[] = [];
+  let totalIn = 0;
   for (let i = 0; i < n; i++) {
-    if (input[i] <= 0) continue;
-    let num = 0, den = 0;
+    if (input[i] > 0) {
+      activeIdx.push(i);
+      totalIn += input[i];
+    }
+  }
+  if (!activeIdx.length) return out;
+
+  // Stage 1: Global divisive normalisation across the glomerular population
+  // (short-axon / periglomerular network; layout-independent gain control).
+  const divDenom = 1 + divGain * (totalIn / poolScale);
+  const norm = input.map((x) => (x > 0 ? x / divDenom : 0));
+  const meanActive = norm.reduce((s, x) => s + x, 0) / activeIdx.length;
+
+  // Stage 2: Mitral–granule contrast enhancement combining local surround and
+  // non-topographic population mean inhibition (bounded so strong glomeruli survive).
+  for (const i of activeIdx) {
+    let num = 0;
+    let den = 0;
     for (let j = 0; j < n; j++) {
       if (j === i) continue;
-      const dx = pos[i].x - pos[j].x, dy = pos[i].y - pos[j].y;
+      const dx = pos[i].x - pos[j].x;
+      const dy = pos[i].y - pos[j].y;
       const k = Math.exp(-(dx * dx + dy * dy) / s2);
       den += k;
-      num += k * input[j];
+      num += k * norm[j];
     }
-    // Surround = weighted mean activity of neighbours, scaled by how many are active nearby.
-    const surround = den > 0 ? num / den : 0;
-    out[i] = Math.max(0, input[i] - w * surround * Math.max(1, active.length / 4));
+    const localSurround = den > 0 ? num / den : 0;
+    const inhib = w * (0.55 * localSurround * Math.min(3, Math.max(1, activeIdx.length / 4)) + 0.45 * meanActive);
+    out[i] = Math.max(0, norm[i] - inhib);
   }
   return out;
 }
@@ -72,6 +104,28 @@ export function lateralInhibition(input: number[], pos: GlomerulusPos[], opts: I
 export function topShare(values: number[], k = 3): number {
   const total = values.reduce((a, b) => a + b, 0);
   if (total <= 0) return 0;
-  const top = [...values].sort((a, b) => b - a).slice(0, k).reduce((a, b) => a + b, 0);
+  const top = [...values]
+    .sort((a, b) => b - a)
+    .slice(0, k)
+    .reduce((a, b) => a + b, 0);
   return top / total;
+}
+
+/**
+ * Treves–Rolls population sparseness in [0, 1] (0 = uniform across all channels,
+ * 1 = single active channel). Standard metric in olfactory bulb & piriform coding.
+ */
+export function populationSparseness(values: number[]): number {
+  const n = values.length;
+  if (n <= 1) return 0;
+  let sum = 0;
+  let sumSq = 0;
+  for (const v of values) {
+    const x = Math.max(0, v);
+    sum += x;
+    sumSq += x * x;
+  }
+  if (sum <= 0 || sumSq <= 0) return 0;
+  const ratio = (sum / n) ** 2 / (sumSq / n);
+  return Math.max(0, Math.min(1, (1 - ratio) / (1 - 1 / n)));
 }

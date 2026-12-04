@@ -2,7 +2,9 @@ import { useData } from "../data/load";
 import { DRAWN_ID } from "../data/predictService";
 import { formatConc } from "../model/activation";
 import { activeModifiers, type AgeBand, type PersonProfile } from "../model/modifiers";
+import { airFromMucusMolar, formatPpm, type SniffRegime } from "../model/sorption";
 import { genotypeCasesFor } from "../model/stimulus";
+import type { StimulusWaveform } from "../model/transduction";
 import { useStore, type Theme } from "../state/store";
 import { Cite, Prov } from "./Refs";
 
@@ -28,12 +30,33 @@ export function Seg<T extends string>({
   );
 }
 
-export function ConcentrationSlider() {
+const SEED_IDS = new Set([
+  "propionic-acid",
+  "muscone",
+  "androstenone",
+  "guaiacol",
+  "vanillin",
+  "beta-ionone",
+  "cis-3-hexenol",
+  "bourgeonal",
+  "isovaleric-acid",
+  "s-citronellol",
+  "r-carvone",
+  "s-carvone",
+]);
+
+export function ConcentrationSlider({ odorantId }: { odorantId?: string }) {
+  const { odorantIndex } = useData();
+  const storeOdorantId = useStore((s) => s.odorantId);
   const logConc = useStore((s) => s.logConc);
+  const sniffRegime = useStore((s) => s.sniffRegime);
   const setLogConc = useStore((s) => s.setLogConc);
+  const od = odorantIndex.get(odorantId ?? storeOdorantId);
+  const conc = 10 ** logConc;
+  const sorp = airFromMucusMolar(conc, od?.physics, sniffRegime);
   return (
     <div className="field">
-      <label htmlFor="conc">Odorant concentration</label>
+      <label htmlFor="conc">Odorant concentration (mucus / assay)</label>
       <div className="range-row">
         <input
           id="conc"
@@ -43,11 +66,57 @@ export function ConcentrationSlider() {
           step={0.05}
           value={logConc}
           onChange={(e) => setLogConc(Number(e.target.value))}
-          aria-valuetext={formatConc(10 ** logConc)}
+          aria-valuetext={formatConc(conc)}
         />
-        <output htmlFor="conc">{formatConc(10 ** logConc)}</output>
+        <output htmlFor="conc">{formatConc(conc)}</output>
       </div>
-      <span className="hint">Log scale, 10 nM–10 mM. Assay concentration in cell-based tests, not the concentration in air or mucus.</span>
+      <span className="hint">
+        Log scale, 10 nM–10 mM in liquid phase.
+        {sorp && (
+          <>
+            {" "}
+            Implies ~<strong>{formatPpm(sorp.airPpm)}</strong> in inhaled air (log K<sub>air/mucus</sub> ={" "}
+            {od!.physics!.log_kam.toFixed(2)}, {Math.round(sorp.cleftRetention * 100)}% cleft delivery
+            {sorp.odtRatio !== null && `, ${sorp.odtRatio >= 1 ? `${sorp.odtRatio.toPrecision(2)}× above` : `${(1 / sorp.odtRatio).toPrecision(2)}× below`} human ODT`}
+            {sorp.exceedsVaporSaturation && " · exceeds 25 °C saturated headspace"}).
+          </>
+        )}
+      </span>
+    </div>
+  );
+}
+
+export function SniffControls() {
+  const sniffRegime = useStore((s) => s.sniffRegime);
+  const waveform = useStore((s) => s.waveform);
+  const setSniffRegime = useStore((s) => s.setSniffRegime);
+  const setWaveform = useStore((s) => s.setWaveform);
+  return (
+    <div style={{ display: "grid", gap: 8, marginTop: 8 }}>
+      <div className="field" style={{ margin: 0 }}>
+        <span className="label">Nasal airflow</span>
+        <Seg<SniffRegime>
+          label="Nasal airflow regime"
+          value={sniffRegime}
+          options={[
+            { value: "rest", label: "Rest (150 mL/s)" },
+            { value: "sniff", label: "Active sniff (480 mL/s)" },
+          ]}
+          onChange={setSniffRegime}
+        />
+      </div>
+      <div className="field" style={{ margin: 0 }}>
+        <span className="label">Neuron stimulus drive</span>
+        <Seg<StimulusWaveform>
+          label="Neuron stimulus waveform"
+          value={waveform}
+          options={[
+            { value: "step", label: "Sustained step" },
+            { value: "sniff", label: "Sniff pulses (2.5 Hz)" },
+          ]}
+          onChange={setWaveform}
+        />
+      </div>
     </div>
   );
 }
@@ -55,8 +124,8 @@ export function ConcentrationSlider() {
 export function OdorantSelect({ value, onChange, id = "odorant", label = "Odorant" }: { value: string; onChange: (v: string) => void; id?: string; label?: string }) {
   const { odorants } = useData();
   const drawn = useStore((s) => s.drawn);
-  const seeds = odorants.filter((o) => !["isoeugenol", "geranyl-acetate", "l-menthol", "phenylacetaldehyde"].includes(o.id));
-  const extras = odorants.filter((o) => !seeds.includes(o));
+  const seeds = odorants.filter((o) => SEED_IDS.has(o.id));
+  const extras = odorants.filter((o) => !SEED_IDS.has(o.id));
   return (
     <div className="field">
       <label htmlFor={id}>{label}</label>

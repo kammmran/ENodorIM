@@ -12,6 +12,7 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "test": "vitest run",
+    "test:py": ".venv/bin/python -m pytest -v",
     "typecheck": "tsc --noEmit",
     "data": ".venv/bin/python -m scripts.pipeline.build",
     "benchmark": ".venv/bin/python -m scripts.pipeline.benchmark_models",

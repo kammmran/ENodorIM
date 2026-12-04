@@ -61,9 +61,11 @@ sürülür.**
 | **HGNC** | Gen sembollerinin standardizasyonu | doi:10.1093/nar/gkac888 |
 | **UniProt** | Protein dizileri, aksesyon eşleme | doi:10.1093/nar/gkae1010 |
 | **GPCRdb** | Jenerik rezidü numaralandırması (Ballesteros–Weinstein benzeri) | doi:10.1093/nar/gkae1065 |
-| **RCSB PDB** | Deneysel kriyo-EM yapıları (örn. 8F76 = OR51E2–propiyonat) | her girdinin birincil atfı |
+| **RCSB PDB** | Deneysel kriyo-EM yapıları (13 yapı: 8F76 = OR51E2–propiyonat, 9LE0–9LE2 = OR6A2 kovalent Schiff bazı aldehit yapıları, 9LDV/9LDW, 9WPM, 8W77 vb.) | her girdinin birincil atfı |
 | **AlphaFold DB** | Deneysel yapısı olmayan reseptörler için öngörülen modeller (açıkça "predicted" etiketli) | doi:10.1093/nar/gkad1011 |
 | **PubChem** | Molekül kimliği, InChIKey, kimyasal yapı | — |
+| **Mainland ve ark. ham DR.tsv** (Pyrfume) | 22.363 ham kuyu ölçümünden sürekli Hill eğimi (`hill_n`), maksimum etkinlik (`efficacy`) ve ampirik doz–yanıt noktaları | doi:10.1038/sdata.2015.2 |
+| **Scott 2014 + FreeSolv + Mayhew 2022 + Abraham 2012** (Pyrfume) | Hava–mukus bölünme katsayısı ($K_{\text{am}}$), hidratasyon serbest enerjisi, buhar basıncı ve insan gaz fazı koku eşiği (ODT) | doi:10.1523/jneurosci.3736-13.2014, doi:10.1007/s10822-014-9747-x, doi:10.1073/pnas.2116576119, doi:10.1093/chemse/bjr094 |
 | **Leffingwell PMP 2001** (Pyrfume üzerinden) | Uzman koku tanımlayıcıları | **CC BY-NC** |
 | **Dravnieks Atlas** (1985) | Koku karakter profilleri | — |
 | **Keller & Vosshall** (2016) | İnsan panel değerlendirmeleri | doi:10.1186/s12868-016-0287-2 |
@@ -90,8 +92,10 @@ yüklediği JSON dosyalarını üretir. Her çalıştırmada bir özet raporu ba
 | `m2or.py` | İnsan tek-bileşenli deneyleri → reseptör–odorant çifti başına **tek konsensüs sonucu**, M2OR'un yayımlanmış Pair-table kurallarıyla |
 | `receptors.py` | M2OR'daki çoklu gen yazımlarını (`hOR10AC`, `OR 10G9`, eski semboller) HGNC sembolüne eşler: sembol → alias → UniProt → dizi |
 | `odorants.py` | Test odorantları InChIKey ile; koku tanımlayıcıları **tam stereokimya eşleşmesiyle** |
+| `physicochem.py` | Deneysel/QSPR $K_{\text{am}}$ (5-kat CV $R^2 = 0{,}759$), buhar basıncı ve insan gaz fazı koku eşikleri |
+| `pharmacology.py` | Mainland 2015 ham `DR.tsv` eğrilerinden sürekli Hill/etkinlik uydurmaları + literatür antagonist/kovalent çiftleri |
 | `genotypes.py` | Reseptör genotip vakaları; alleller **aynı makale içinde** karşılaştırılır |
-| `structures.py` | Ligand temasları, yatırılmış PDB koordinatlarından **ölçülerek** çıkarılır (makaleden alıntılanmaz) |
+| `structures.py` | Ligand temasları ve kovalent Schiff bazı bağları PDB koordinatlarından ölçülerek çıkarılır (Needleman–Wunsch GPCRdb hizalaması ile) |
 | `references.py` | Her DOI için atıf üstverisi |
 
 ### Kilit sayılar (mevcut derleme)
@@ -102,11 +106,13 @@ yüklediği JSON dosyalarını üretir. Her çalıştırmada bir özet raporu ba
 | Konsensüs reseptör–odorant çifti | 37.849 (referans allel 27.503 / varyant allel 10.346) |
 | Referans allel çiftleri | agonist **1.306** · agonist-değil **25.827** · sonuçsuz **370** |
 | Agonistlerin kanıt dağılımı | doz–yanıt (EC50) 545 · primer tarama 651 · sekonder tarama 110 |
+| Sürekli Hill / etkinlik eğrisi uydurulan çift (Mainland ham `DR.tsv`) | **75** referans allel çifti |
 | Sayısal EC50 taşıyan çift | 513 (referans allel) · 791 (varyantlar dahil) · sansürlü (EC50 > x) 32 |
+| Deneysel kriyo-EM OR yapısı | **13** (2023–2026; `8F76` ve `9LE0` paket içinde) |
 | Sitedeki reseptör ismi | 432 — bunların **417**'si HGNC'de protein kodlayan OR geni |
 | En az bir molekülle test edilmiş reseptör | **422** |
 | En az bir bilinen agonisti olan reseptör | **235** |
-| Tam simülasyonu olan test odorantı | 16 |
+| Tam simülasyonu olan test odorantı | **24** |
 | Genotip vakası | 3 (OR7D4, OR2J3, OR10G4) |
 
 ### Veri kalitesi kararları — toplantıda sorulması muhtemel noktalar
@@ -136,16 +142,30 @@ Modelin tamamı React arayüzünden bağımsız, saf TypeScript olarak `src/mode
 yazılmıştır ve birim testleri vardır. Yani simülasyon arayüzden ayrı olarak test
 edilebilir ve yeniden kullanılabilir.
 
+### 4.0 Nazal hava akımı ve hava–mukus sorpsiyonu — `measured` / `predicted` / `schematic`
+
+Simülasyon isteğe bağlı bir **"gaz fazı (ppm)"** giriş modu sunar (`src/model/sorption.ts`).
+Havadaki koku derişimi, deneysel veya çapraz doğrulanmış RDKit QSPR hava–mukus bölünme
+katsayısı ($K_{\text{am}} = C_{\text{hava}} / C_{\text{mukus}}$, Scott ve ark. 2014,
+doi:10.1523/jneurosci.3736-13.2014; FreeSolv, doi:10.1007/s10822-014-9747-x) ve solunum
+debisine (`rest` 150 mL/s, `sniff` 480 mL/s) bağlı Damköhler tutulma kesri üzerinden
+olfaktör mukustaki etkin molar derişime dönüştürülür. Sakin solukta çok hidrofilik
+odorantlar olfaktör yarık öncesi üst konkada kısmen tutulurken, aktif koklama (`sniff`)
+sınır tabakası kütle aktarımını artırarak bu kaybı azaltır.
+
 ### 4.1 Reseptör aktivasyonu — `measured`
 
-Ölçülmüş EC50 varsa, Hill katsayısı 1 olan basit doygunluk eğrisi:
+Ölçülmüş EC50 varsa, genelleştirilmiş Hill doygunluk eğrisi kullanılır:
 
 ```
-a = C / (EC50 + C)
+a = e · Cⁿ / (EC50ⁿ + Cⁿ)
 ```
 
-Hill katsayısı 1 alınır, çünkü M2OR Hill katsayısı bildirmez — yani bu bir varsayım
-değil, veri yokluğunun dürüst sonucudur.
+Mainland ve ark. 2015'in ham `DR.tsv` kuyularından uydurulabilen çiftlerde ölçülmüş Hill
+katsayısı `n` ve bağıl maksimum etkinlik `e` kullanılır; M2OR'un yalnızca EC50 bildirdiği
+çiftlerde dürüst varsayılan olarak `n = 1`, `e = 1` korunur. Saf yarışmalı antagonistler
+(örn. OR1D2 üzerinde undekanal, Spehr ve ark. 2003, doi:10.1126/science.1080376) tek başına
+`a = 0` verir ancak `IC50` değerini karışım modeline taşır.
 
 Yalnızca taramadan bilinen agonistler, yanıt veren en düşük konsantrasyondan itibaren
 sabit bir niteliksel düzeye (**0,5**) geçer. Test aralığının üzerine uydurulmuş bir EC50
@@ -157,24 +177,27 @@ kaçının gerçekte doz–yanıt eğrisiyle ölçüldüğünü tek bakışta g�
 
 ### 4.2 Duysal nöron — `schematic`
 
-Beş bağlaşık denklemle tek bir olfaktör duysal nöronun kinetik modeli:
+**4. dereceden Runge–Kutta (RK4)** ile çözülen yedi durum değişkenli biyofiziksel olfaktör
+duysal nöron kaskadı (Dougherty ve ark. 2005, doi:10.1073/pnas.0504099102; De Palo ve ark.
+2013, doi:10.1038/srep01251; Reisert & Zhao 2011, doi:10.1085/jgp.201110645):
 
-reseptör sürüşü → Gαolf ve AC III (τ = 25 ms) → cAMP (sentez `kSyn` = 0,02, PDE1C
-yıkımı `kDeg` = 0,01) → CNG kanal açılması (Hill katsayısı **2**, Ca²⁺–kalmodulin ile
-duyarlılık azalması, τ = 250 ms) → Ca²⁺ (NCKX4 ile atılım, τ = 100 ms) → ANO2 klorür
-akımı (reseptör akımının **%90**'ına kadarını taşır, `gCl` = 9) → depolarizasyon
-(τ = 10 ms) → **200 Hz**'e kadar ateşleme.
-
-Modelin **şekilleri** — gecikme, amplifikasyon, adaptasyon, sonlanma — Reisert ve
-ark.'nın kayıtlarını izler (doi:10.1085/jgp.201110645). **Parametre değerleri
-açıklayıcıdır ve hiçbir kayda fit edilmemiştir.** Zamanlama ve transdüksiyon ayrıntıları
-büyük ölçüde kemirgen ve amfibi nöronlarından gelir; bu, dokümante edilmiş bir
-sınırlamadır.
+reseptör sürüşü (basamak uyaran veya 2,5 Hz solunumsal koklama darbeleri) → Gαolf ve AC III
+(τ = 25 ms) → silier cAMP (yavaş CaMKII geri-beslemesiyle baskılanan ACIII sentezi ve
+Ca²⁺–kalmodulin ile hızlanan PDE1C yıkımı sayesinde uzamış uyaranda cAMP pik yapıp adapte
+olur) → CNG kanal açılması (Hill katsayısı **2**, Ca²⁺–kalmodulin ile duyarlılık azalması,
+τ = 250 ms) → Ca²⁺ (NCKX4 ile atılım, τ = 100 ms) → ANO2 klorür akımı (transdüksiyon
+akımının ~**%85–90**'ını taşır) → iletkenlik tabanlı membran potansiyeli ($-65\text{ mV}$
+ile $-5\text{ mV}$ arası) ve somatik ateşleme-frekansı adaptasyonu → refrakter sınırlı
+(**≤ 200 Hz**) ateşleme.
 
 ### 4.3 Bulbus olfactorius — `schematic`
 
-Her reseptör tipi için bir glomerül, o nöron tipinin ortalama ateşleme hızını alır;
-lateral inhibisyon ağırlıklı bir komşuluk çıkarımı yaparak örüntüyü keskinleştirir.
+Her reseptör tipi için bir glomerül, o nöron tipinin ortalama ateşleme hızını alır.
+İşleme iki basamaklıdır: kısa-aksonlu ve periglomerüler internöron ağlarıyla **yerleşimden
+bağımsız küresel bölücü normalizasyon** (Olsen ve ark. 2010, doi:10.1016/j.neuron.2010.04.009;
+Banerjee ve ark. 2015, doi:10.1016/j.neuron.2015.06.019), ardından mitral–granül hücre
+kontrast keskinleştirmesi. Böylece Treves–Rolls popülasyon seyrekleşmesi artarken geniş
+spektrumlu odorantların sinyali silinmez.
 
 **Yerleşim anatomik değildir** ve site bunu açıkça söyler: hangi insan reseptörünün hangi
 glomerüle karşılık geldiği bilinmiyor, ayrıca insanda bulbus başına 5.500'den fazla
@@ -182,9 +205,13 @@ glomerül vardır — reseptör tipi başına kabaca 16 (doi:10.1371/journal.pon
 
 ### 4.4 Korteks ve algı — `schematic`
 
-Bölge parlaklığı toplam bulbus çıktısını izler (yarı-doygunluk 0,5); algılama, toplam
-nöron sürüşünü 0,05 eşiğiyle karşılaştırır. Bunlar açıklayıcı çıktılardır, ölçülmüş
-aktivite değildir.
+Anterior olfaktör nükleus ve olfaktör tüberkül toplam bulbus çıktısını izlerken,
+**piriform korteks** yinelemeli (recurrent) küresel geri-beslemeli inhibisyon uygulayarak
+geç katılan zayıf glomerülleri bastırır ve derişimden daha bağımsız (concentration-invariant)
+seyrek bir kimlik kodu üretir (Bolding & Franks 2018, doi:10.1126/science.aat6904; insan
+bağlantısallığı: Zhou ve ark. 2019, doi:10.7554/elife.47177). Algılama, toplam nöron
+sürüşünü 0,05 eşiğiyle karşılaştırır. Bunlar açıklayıcı çıktılardır, ölçülmüş aktivite
+değildir.
 
 **Önemli:** algı olarak gösterilen koku sözcükleri **her zaman insan algı
 veri setlerinden** gelir; animasyondan hesaplanmaz. Yani simülasyon "vanilya kokuyor"
@@ -327,34 +354,31 @@ LaTeX özeti üretir, böylece ikisi birbirinden sapamaz.
 
 ---
 
-## 7. Karışımlar
+## 7. Karışımlar (Singh–Mainland–Reddy yarışmalı bağlanma ve antagonizma modeli)
 
-Karışımlar ekranında bileşenler her reseptörde **aynı bağlanma bölgesi için yarışır**.
-Eşit etkinlikte agonistler için, Cᵢ konsantrasyonları ve EC50ᵢ potensleriyle:
+Karışımlar ekranında bileşenler her reseptörde **aynı ortosterik bağlanma bölgesi için
+yarışır** (Singh ve ark. 2019, doi:10.1073/pnas.1813230116; Reddy ve ark. 2018,
+doi:10.7554/elife.34958). $C_i = f_i \cdot C$ derişimleri, bağlanma potensleri $K_i$
+(agonist için $\mathrm{EC}_{50,i}$, saf yarışmalı antagonist için $\mathrm{IC}_{50,i}$) ve
+bağıl maksimum etkinlikler $e_i \in [0, 1]$ (antagonist için $e_i = 0$) ile:
 
 ```
-a = Σ(Cᵢ/EC50ᵢ) / (1 + Σ(Cᵢ/EC50ᵢ))        Cᵢ = fᵢ·C yazılırsa:
-a = C / (EC50_karışım + C)                  EC50_karışım = 1 / Σ(fᵢ/EC50ᵢ)
+EC50_karışım = 1 / Σ(fⱼ / Kⱼ)
+e_karışım    = Σ(eᵢ · fᵢ / Kᵢ) / Σ(fⱼ / Kⱼ)
+a            = e_karışım · (C / EC50_karışım)^n_karışım / (1 + (C / EC50_karışım)^n_karışım)
 ```
 
-Yani karışım, reseptör başına **tek bir etkin EC50**'ye çöker — sıradan bir Hill eğrisi —
-ve tek bir `Stimulus` hâline gelir; sonraki tüm aşamalar hiç değişmeden çalışır.
+Bu formülasyon hem **yarışmalı antagonizmayı** (örn. OR1D2 üzerinde burjeonal + undekanal,
+Spehr ve ark. 2003, doi:10.1126/science.1080376) hem de **kısmi agonist baskılamasını**
+($e_i < 1$ olan yüksek afiniteli bileşenin tam agonisti tavan altında tutması) doğal olarak
+üretir; karışım yine tek bir `Stimulus` hâline gelir ve sonraki tüm aşamalar değişmeden
+çalışır.
 
-Ekranda görülmeye değer iki sonuç:
-
-- Sabit **toplam** konsantrasyonda bir karışım, en iyi tek bileşeninden asla daha güçlü
-  değildir; çünkü zayıf bir ortak eklemek güçlü olanı seyreltir.
-- Bir bileşenin bir reseptörün sürüşündeki payı, karışımdaki payını değil **o
-  reseptördeki potensini** izler. İki karvon enantiyomeri ve guaiakolün 1:1:1 karışımında
-  (R) formu OR1A1'deki sürüşün ~%90'ını sağlarken, (S) formu OR2W1'de ~%80'ini sağlar.
-
-**Modelin açık sınırı:** bu formülasyon bileşen eklendikçe bir reseptörün yanıtının
-yalnızca **artmasına** izin verir. Gerçek karışımlarda görülen **supresyon ve maskeleme**
-(reseptör düzeyinde antagonizma ve daha ileri aşamalarda) modellenmemiştir ve bir karışım
-hiçbir bileşeninin kokmadığı bir şey gibi kokabilir. Ayrıca karışım için gösterilen
-harmanlanmış koku sözcükleri, bileşenlerin kendi bildirilen sözcüklerinin ağırlıklı bir
-**gösterimidir**, karışımın nasıl algılandığına dair bir tahmin değildir. Site bunu
-belirgin biçimde söyler.
+**Modelin açık sınırı:** allosterik modülasyon ve çok sayıda çift için ölçülmüş $e_i$ /
+$\mathrm{IC}_{50}$ verisinin eksikliği nedeniyle reseptörler arası tüm supresyon etkileşimleri
+bilinmemektedir (Xu ve ark. 2020, doi:10.1016/j.cub.2020.04.086). Ayrıca karışım için
+gösterilen harmanlanmış koku sözcükleri, bileşenlerin kendi bildirilen sözcüklerinin
+ağırlıklı bir **gösterimidir**, karışımın nasıl algılandığına dair bir tahmin değildir.
 
 ---
 
@@ -450,10 +474,12 @@ attic/              Derlemeden çıkarılmış eski dosyalar
 
 | Dosya | İçerik |
 |---|---|
-| `activation.ts` | Hill fonksiyonu, yalnız-tarama agonistleri için niteliksel düzeyler |
-| `transduction.ts` | Tek duysal nöronun kinetik modeli (cAMP, Ca²⁺, Cl⁻, Vm, ateşleme) |
-| `bulb.ts` | Glomerüler yerleşim ve lateral inhibisyon |
-| `simulation.ts` | Tam bir koşu |
+| `sorption.ts` | Nazal hava akımı (`rest`/`sniff`) ve hava–mukus bölünmesi ($K_{\text{am}}$) |
+| `activation.ts` | Genelleştirilmiş Hill fonksiyonu (`hill_n`, `efficacy`), antagonist ve yalnız-tarama düzeyleri |
+| `mixture.ts` | Singh–Mainland–Reddy yarışmalı bağlanma, kısmi agonist ve antagonist karışım modeli |
+| `transduction.ts` | 7 durumlu RK4 duysal nöron ODE kaskadı (CaMKII/PDE1C cAMP adaptasyonu, Ca²⁺, Cl⁻, Vm, ateşleme) |
+| `bulb.ts` | Küresel bölücü normalizasyon, mitral–granül kontrast keskinleştirme ve popülasyon seyrekleşmesi |
+| `simulation.ts` | Tam bir koşu (piriform derişimden bağımsız seyrek kodlama dahil) |
 | `modifiers.ts` | Her birey-seçici çarpanı, kaynağı ve yorumuyla |
 | `stimulus.ts` | Faz 2 ve 3'ün bağlandığı arayüz (seam) |
 

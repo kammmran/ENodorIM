@@ -23,8 +23,14 @@ PYRFUME_GITHUB = "https://raw.githubusercontent.com/pyrfume/pyrfume-data/main"
 PYRFUME_FILES = {
     "leffingwell": ["manifest.toml", "behavior_sparse.csv", "molecules.csv", "stimuli.csv", "leffingwell_readme.pdf"],
     "dravnieks_1985": ["manifest.toml", "behavior_1.csv", "molecules.csv", "stimuli.csv"],
-    "keller_2016": ["manifest.toml", "molecules.csv", "stimuli.csv"],
+    "keller_2016": ["manifest.toml", "behavior.csv", "molecules.csv", "stimuli.csv"],
     "goodscents": ["manifest.toml", "README.md", "behavior.csv", "molecules.csv", "stimuli.csv"],
+    "mainland_2015": ["manifest.toml", "DR.tsv", "Receptors.tsv", "Odors.tsv", "behavior_2.csv", "stimuli.csv"],
+    "scott_2014": ["manifest.toml", "behavior.csv", "molecules.csv", "stimuli.csv"],
+    "freesolve": ["manifest.toml", "molecules.csv", "physics.csv"],
+    "mayhew_2022": ["manifest.toml", "S1.csv", "physics.csv"],
+    "abraham_2012": ["manifest.toml", "behavior.csv", "molecules.csv", "stimuli.csv"],
+    "arshamian_2022": ["manifest.toml", "UniversalPleasantnessMainlandLabRanking.csv"],
 }
 
 

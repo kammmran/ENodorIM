@@ -4,6 +4,7 @@ import { DRAWN_ID, predictedStimulus } from "../data/predictService";
 import { formatConc } from "../model/activation";
 import {
   MIXTURE_ID,
+  antagonistSuppression,
   blendDescriptors,
   combineReceptors,
   componentDrive,
@@ -19,7 +20,7 @@ import { catColor, tintRamp, usePalette } from "../ui/colors";
 import { ConcentrationSlider } from "../ui/Controls";
 import { Molecule } from "../ui/Molecule";
 import { ReceptorGrid, GridLegend } from "../ui/ReceptorGrid";
-import { Prov } from "../ui/Refs";
+import { Cite, Prov } from "../ui/Refs";
 import { ExportButtons } from "../ui/ExportButtons";
 import { ShareButton } from "../ui/ShareLink";
 
@@ -124,22 +125,68 @@ export function MixtureScreen() {
     go("/simulate");
   };
 
-  // Receptors that only respond because several components contribute.
-  const cooperative = combined.filter((r) => r.contributions.length > 1);
+  // Receptors that respond via multiple components, or are suppressed by antagonism / partial agonism.
+  const cooperative = combined.filter((r) => r.contributions.length > 1 || r.antagonists.length > 0);
+  const suppressedList = combined.filter((r) => r.suppressed);
+
+  const PRESETS: { label: string; note: string; parts: { id: string; fraction: number }[] }[] = [
+    {
+      label: "Bourgeonal + undecanal",
+      note: "competitive antagonism at OR1D2",
+      parts: [
+        { id: "bourgeonal", fraction: 1 },
+        { id: "undecanal", fraction: 1 },
+      ],
+    },
+    {
+      label: "(R)- + (S)-carvone",
+      note: "enantiomer competition at OR1A1 & OR2W1",
+      parts: [
+        { id: "r-carvone", fraction: 1 },
+        { id: "s-carvone", fraction: 1 },
+      ],
+    },
+    {
+      label: "Octanal + citral",
+      note: "covalent OR6A2 + terpene aldehydes",
+      parts: [
+        { id: "octanal", fraction: 1 },
+        { id: "citral", fraction: 1 },
+      ],
+    },
+    {
+      label: "(R)-carvone + guaiacol",
+      note: "non-overlapping high-affinity drivers",
+      parts: [
+        { id: "r-carvone", fraction: 1 },
+        { id: "guaiacol", fraction: 1 },
+      ],
+    },
+  ];
 
   return (
     <div>
       <h1>Mixtures</h1>
       <p className="muted" style={{ maxWidth: "80ch" }}>
-        Two or more odorants at once. Components compete for the same binding site on each receptor, so the mixture has an{" "}
-        <em>effective</em> potency per receptor — a fraction-weighted harmonic mean of the components' EC50 values. That makes
-        a mixture expressible as one stimulus, which the whole simulation then runs unchanged.
+        Two or more odorants competing for the orthosteric pocket of each receptor (<Cite doi="10.1073/pnas.1813230116" />;{" "}
+        <Cite doi="10.7554/elife.34958" />). Each binder enters with its measured potency (EC50 or antagonist IC50) and
+        intrinsic efficacy e<sub>i</sub> ∈ [0, 1], collapsing the mixture to an effective potency EC50<sub>mix</sub> and
+        effective maximal efficacy e<sub>mix</sub> per receptor.
       </p>
       <div className="note accent" style={{ maxWidth: "80ch" }}>
-        <strong>What this model cannot do.</strong> It only lets receptors respond <em>more</em> as components are added. Real
-        mixtures show suppression and masking, where one odorant lowers the response to another — through antagonism at the
-        receptor and through processing further along. None of that is modelled here, so treat a mixture result as the
-        competitive-binding upper bound, not a prediction of perception. <Prov kind="schematic" />
+        <strong>Antagonism, partial-agonist overshadowing, and remaining limits.</strong> When a competitive antagonist (e = 0,
+        such as undecanal at OR1D2; <Cite doi="10.1126/science.1080376" />) or a lower-efficacy partial agonist competes with a
+        full agonist, e<sub>mix</sub> drops below 1 and suppresses receptor output. However, most human OR–odorant pairs in M2OR
+        have never been screened for antagonism or allosteric modulation (<Cite doi="10.1016/j.cub.2020.04.086" />), so unmeasured
+        cross-inhibition and central configural odor synthesis are still absent. <Prov kind="schematic" />
+      </div>
+      <div className="tiny" style={{ marginTop: 10, display: "flex", flexWrap: "wrap", gap: "6px 12px", alignItems: "center" }}>
+        <span className="muted">Example mixtures:</span>
+        {PRESETS.map((pr) => (
+          <button key={pr.label} type="button" className="linklike" onClick={() => setMixture(pr.parts)} title={pr.note}>
+            {pr.label} <span className="muted">({pr.note})</span>
+          </button>
+        ))}
       </div>
 
       <div className="explorer" style={{ marginTop: 16 }}>
@@ -279,7 +326,10 @@ export function MixtureScreen() {
               <div className="panel">
                 <div className="panel-title">
                   <h2>Where the components meet</h2>
-                  <span className="tiny muted">{cooperative.length} receptors driven by more than one component</span>
+                  <span className="tiny muted">
+                    {cooperative.length} shared receptors
+                    {suppressedList.length > 0 && ` · ${suppressedList.length} suppressed by antagonism / partial efficacy`}
+                  </span>
                 </div>
                 {cooperative.length ? (
                   <div className="table-scroll">
@@ -288,42 +338,64 @@ export function MixtureScreen() {
                         <tr>
                           <th>Receptor</th>
                           <th className="num">Mixture EC50</th>
+                          <th className="num">e<sub>mix</sub></th>
                           <th className="num">Best single</th>
-                          <th>Who drives it</th>
+                          <th>Who binds &amp; drives it</th>
                         </tr>
                       </thead>
                       <tbody>
-                        {cooperative.slice(0, 20).map((r) => (
-                          <tr key={r.receptor}>
-                            <td>
-                              <a className="mono" href={`#/receptors/${r.receptor}`}>
-                                {r.receptor}
-                              </a>
-                            </td>
-                            <td className="num">
-                              {r.ec50 !== null ? formatConc(r.ec50) : "–"}
-                              {r.qualitative && <abbr title="Rests partly on screening-only data"> ?</abbr>}
-                            </td>
-                            <td className="num">{r.bestSingleEc50 !== null ? formatConc(r.bestSingleEc50) : "–"}</td>
-                            <td className="tiny">
-                              <span className="share-bar" aria-hidden>
-                                {r.contributions.map((c) => (
-                                  <span
-                                    key={c.component}
-                                    style={{ width: `${c.share * 100}%`, background: colors.byLabel.get(c.component) ?? pal.muted }}
-                                  />
-                                ))}
-                              </span>
-                              {r.contributions.map((c, i) => (
-                                <span key={c.component} style={{ whiteSpace: "nowrap" }}>
-                                  {i > 0 && " · "}
-                                  <Swatch color={colors.byLabel.get(c.component) ?? pal.muted} />
-                                  {c.component} <span className="muted">{Math.round(c.share * 100)}%</span>
+                        {cooperative.slice(0, 24).map((r) => {
+                          const supPct = Math.round(antagonistSuppression(r, conc) * 100);
+                          return (
+                            <tr key={r.receptor}>
+                              <td>
+                                <a className="mono" href={`#/receptors/${r.receptor}`}>
+                                  {r.receptor}
+                                </a>
+                              </td>
+                              <td className="num">
+                                {r.ec50 !== null ? formatConc(r.ec50) : "–"}
+                                {r.qualitative && <abbr title="Rests partly on screening-only data"> ?</abbr>}
+                              </td>
+                              <td className="num">
+                                <span style={r.suppressed ? { color: "var(--accent)", fontWeight: 600 } : undefined}>
+                                  {r.efficacy.toFixed(2)}
                                 </span>
-                              ))}
-                            </td>
-                          </tr>
-                        ))}
+                                {r.antagonised && supPct > 0 && (
+                                  <span className="tiny muted" title="Reduction vs agonist(s) at the same partial concentration">
+                                    {" "}
+                                    (−{supPct}%)
+                                  </span>
+                                )}
+                              </td>
+                              <td className="num">{r.bestSingleEc50 !== null ? formatConc(r.bestSingleEc50) : "–"}</td>
+                              <td className="tiny">
+                                <span className="share-bar" aria-hidden>
+                                  {r.contributions.map((c) => (
+                                    <span
+                                      key={c.component}
+                                      style={{ width: `${c.share * 100}%`, background: colors.byLabel.get(c.component) ?? pal.muted }}
+                                    />
+                                  ))}
+                                </span>
+                                {r.contributions.map((c, i) => (
+                                  <span key={c.component} style={{ whiteSpace: "nowrap" }}>
+                                    {i > 0 && " · "}
+                                    <Swatch color={colors.byLabel.get(c.component) ?? pal.muted} />
+                                    {c.component} <span className="muted">{Math.round(c.share * 100)}%</span>
+                                  </span>
+                                ))}
+                                {r.antagonists.map((ant) => (
+                                  <span key={ant.component} style={{ whiteSpace: "nowrap", color: "var(--accent)" }}>
+                                    {" · "}
+                                    <Swatch color={colors.byLabel.get(ant.component) ?? pal.accent} />
+                                    {ant.component} (antagonist, {Math.round(ant.occupancyShare * 100)}% site occupancy)
+                                  </span>
+                                ))}
+                              </td>
+                            </tr>
+                          );
+                        })}
                       </tbody>
                     </table>
                   </div>
@@ -412,20 +484,22 @@ export function MixtureScreen() {
             </div>
           )}
           <div className="panel">
-            <h2>The model</h2>
+            <h2>The competitive-binding model</h2>
             <p className="small">
-              At one receptor, components compete for the same site:
+              At one receptor, agonists and antagonists compete for the same orthosteric site (<Cite doi="10.1073/pnas.1813230116" />):
             </p>
             <p className="mono small" style={{ background: "var(--surface-2)", padding: "8px 10px", borderRadius: "var(--radius)" }}>
-              a = Σ(C<sub>i</sub>/EC50<sub>i</sub>) / (1 + Σ(C<sub>i</sub>/EC50<sub>i</sub>))
+              a = Σ(e<sub>i</sub>·C<sub>i</sub>/K<sub>i</sub>) / (1 + Σ(C<sub>j</sub>/K<sub>j</sub>))
             </p>
             <p className="small">
-              With C<sub>i</sub> = f<sub>i</sub>·C this is an ordinary Hill curve with EC50<sub>mix</sub> = 1 / Σ(f<sub>i</sub>
-              /EC50<sub>i</sub>), so the mixture becomes a single stimulus and every later stage runs unchanged.
+              Writing C<sub>i</sub> = f<sub>i</sub>·C gives an effective Hill curve with EC50<sub>mix</sub> = 1 / Σ(f<sub>j</sub>/K
+              <sub>j</sub>) and maximal efficacy e<sub>mix</sub> = Σ(e<sub>i</sub>·f<sub>i</sub>/K<sub>i</sub>) / Σ(f<sub>j</sub>/K
+              <sub>j</sub>) ∈ [0, 1].
             </p>
             <p className="small muted">
-              Assumes equal efficacy and one shared site per receptor, and no antagonism. Components known only from screening
-              enter with a weak stand-in potency and mark the result “?”.
+              Full agonists have e<sub>i</sub> = 1, partial agonists from continuous DR fits have 0 &lt; e<sub>i</sub> &lt; 1, and
+              competitive antagonists have e<sub>i</sub> = 0 — lowering e<sub>mix</sub> and suppressing receptor output when mixed
+              with an agonist.
             </p>
           </div>
         </aside>

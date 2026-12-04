@@ -1,6 +1,8 @@
 import { create } from "zustand";
 import { DEFAULT_PROFILE, type PersonProfile } from "../model/modifiers";
+import type { SniffRegime } from "../model/sorption";
 import { TOTAL_DURATION } from "../model/timeline";
+import type { StimulusWaveform } from "../model/transduction";
 import type { Prediction } from "../data/predictService";
 
 export interface DrawnMolecule {
@@ -19,7 +21,9 @@ export type Theme = "system" | "light" | "dark";
 
 interface UIState {
   odorantId: string;
-  logConc: number; // log10 of assay concentration (mol/L)
+  logConc: number; // log10 of assay/mucus concentration (mol/L)
+  sniffRegime: SniffRegime;
+  waveform: StimulusWaveform;
   profile: PersonProfile;
   time: number; // presentation seconds
   playing: boolean;
@@ -33,6 +37,8 @@ interface UIState {
   setDrawn: (d: DrawnMolecule | null) => void;
   setMixture: (m: MixturePart[]) => void;
   setLogConc: (v: number) => void;
+  setSniffRegime: (r: SniffRegime) => void;
+  setWaveform: (w: StimulusWaveform) => void;
   setProfile: (p: Partial<PersonProfile>) => void;
   setGenotype: (caseId: string, genotype: string) => void;
   setTime: (t: number) => void;
@@ -59,6 +65,8 @@ function readTheme(): Theme {
 export const useStore = create<UIState>((set) => ({
   odorantId: "androstenone",
   logConc: -4,
+  sniffRegime: "rest",
+  waveform: "step",
   profile: DEFAULT_PROFILE,
   time: 0,
   playing: false,
@@ -66,13 +74,15 @@ export const useStore = create<UIState>((set) => ({
   theme: readTheme(),
   drawn: null,
   mixture: [
-    { id: "r-carvone", fraction: 1 },
-    { id: "guaiacol", fraction: 1 },
+    { id: "bourgeonal", fraction: 1 },
+    { id: "undecanal", fraction: 1 },
   ],
   setOdorant: (id) => set({ odorantId: id }),
   setDrawn: (drawn) => set({ drawn }),
   setMixture: (mixture) => set({ mixture }),
   setLogConc: (v) => set({ logConc: v }),
+  setSniffRegime: (sniffRegime) => set({ sniffRegime }),
+  setWaveform: (waveform) => set({ waveform }),
   setProfile: (p) => set((s) => ({ profile: { ...s.profile, ...p } })),
   setGenotype: (caseId, genotype) =>
     set((s) => ({ profile: { ...s.profile, genotypes: { ...s.profile.genotypes, [caseId]: genotype } } })),

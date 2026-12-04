@@ -32,6 +32,23 @@ LITERATURE = {
     "10.1093/nar/gkad1011": "AlphaFold DB 2024",
     "10.1093/nar/gkac888": "HGNC (genenames.org) 2023",
     "10.1093/nar/gkae1010": "UniProt 2025",
+    "10.1016/j.cell.2025.12.017": "OR6A2/consOR6 covalent aldehyde cryo-EM structures (PDB 9LE0–9LE2, 9LDV, 9LDW)",
+    "10.1016/j.cell.2025.12.018": "Class II fatty-acid OR and ConsOR5 cryo-EM structures (PDB 9WPM)",
+    "10.1126/science.abg3067": "Human OR6A2 activation by octanal",
+    "10.1186/2044-7248-1-22": "OR6A2 genetic variation and cilantro aldehyde perception",
+    "10.1126/science.1080376": "OR1D2 (hOR17-4) activation by bourgeonal and competitive antagonism by undecanal",
+    "10.1073/pnas.1813230116": "Competitive-binding biophysical model of olfactory receptor responses to mixtures",
+    "10.7554/elife.34958": "Antagonism and ensemble normalization in olfactory receptor mixture coding",
+    "10.1016/j.cub.2020.04.086": "Widespread odorant receptor inhibition in mixture encoding",
+    "10.1073/pnas.0504099102": "Biophysical ODE model of olfactory receptor neuron transduction and Ca²⁺ feedback",
+    "10.1038/srep01251": "Dynamical feedback model of olfactory sensory neuron adaptation",
+    "10.1016/j.neuron.2010.04.009": "Divisive normalization in olfactory glomeruli",
+    "10.1016/j.neuron.2015.06.019": "Short-axon interneuron circuit for global glomerular normalization",
+    "10.1126/science.aat6904": "Recurrent cortical circuits implement concentration-invariant odor coding in piriform cortex",
+    "10.1523/jneurosci.3736-13.2014": "Nasal air–mucus partition coefficients and epithelial sorption patterns",
+    "10.1007/s10822-014-9747-x": "FreeSolv experimental hydration free energies",
+    "10.1073/pnas.2116576119": "Volatility and physicochemical transport borders of olfactory space",
+    "10.1093/chemse/bjr094": "Human gas-phase odor detection thresholds for 353 volatile compounds",
 }
 
 # References without a DOI.

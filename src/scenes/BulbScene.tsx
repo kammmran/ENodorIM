@@ -82,9 +82,9 @@ export function BulbScene({ p, sim, reduced, pal }: SceneProps) {
         <Label
           x={0}
           y={0}
-          text={`Three strongest glomeruli carry ${share(sim.sharpening.before)} of the activity → ${share(sim.sharpening.after)} after lateral inhibition.`}
+          text={`Top 3 glomeruli carry ${share(sim.sharpening.before)} → ${share(sim.sharpening.after)} after divisive normalisation + lateral inhibition (sparseness ${sim.sparseness.before.toFixed(2)} → ${sim.sparseness.after.toFixed(2)}).`}
           pal={pal}
-          size={11}
+          size={10.5}
         />
         <Label x={0} y={16} text="Humans have >5,500 glomeruli per bulb (~16 per receptor type); the human receptor-to-glomerulus map is unknown." pal={pal} muted size={10} />
       </g>

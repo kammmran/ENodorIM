@@ -86,6 +86,13 @@ function Cell({ x, y, size, v, pal, maxAgonists }: { x: number; y: number; size:
   if (state === "untested") return <circle cx={x + size / 2} cy={y + size / 2} r={1.2} fill={pal.axis} />;
   if (state === "non_agonist")
     return <rect x={x + 0.5} y={y + 0.5} width={size - 1} height={size - 1} rx={1.5} fill="none" stroke={pal.muted} strokeWidth={1} />;
+  if (state === "antagonist")
+    return (
+      <g>
+        <rect x={x + 0.5} y={y + 0.5} width={size - 1} height={size - 1} rx={1.5} fill="none" stroke={pal.accent} strokeWidth={1.2} />
+        <line x1={x + 2} y1={y + size / 2} x2={x + size - 2} y2={y + size / 2} stroke={pal.accent} strokeWidth={1.3} />
+      </g>
+    );
   if (state === "inconclusive")
     return (
       <g>
@@ -219,9 +226,12 @@ function GridTooltip({ receptor, v, left, top }: { receptor: Receptor; v: CellVa
           {v.act.state === "agonist" && (
             <div>
               {v.act.ec50 ? `EC50 ${formatConc(v.act.ec50)}` : v.act.threshold ? `responds from ${formatConc(v.act.threshold)}` : "responds"}
+              {v.act.hillN !== undefined && v.act.hillN !== 1 ? ` · n = ${v.act.hillN.toFixed(2)}` : ""}
+              {v.act.efficacy !== undefined && v.act.efficacy < 0.99 ? ` · e = ${v.act.efficacy.toFixed(2)}` : ""}
               {v.act.evidence && ` · ${EVIDENCE_LABEL[v.act.evidence]}`}
             </div>
           )}
+          {v.act.state === "antagonist" && v.act.ic50 && <div>Competitive antagonist · IC50 {formatConc(v.act.ic50)}</div>}
           {v.act.genotype && <div>Genotype {v.act.genotype.genotype}</div>}
           {v.note && <div>{v.note}</div>}
         </>

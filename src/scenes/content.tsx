@@ -28,10 +28,19 @@ export const STAGE_TEXT: Record<StageId, StageText> = {
     ),
     details: (
       <ul>
-        <li>The flow lines and the share of molecules reaching the epithelium are drawn schematically.</li>
         <li>
-          The concentration control sets the <em>assay</em> concentration used in cell-based receptor experiments. Concentrations in air or
-          in the nasal mucus are not known for these data.
+          Air-to-mucus partitioning follows <span className="mono">K_am = C_air / C_mucus = 10^(log K_am)</span> from measured
+          nasal mucus / hydration datasets (<Cite doi="10.1523/jneurosci.3736-13.2014" />; <Cite doi="10.1007/s10822-014-9747-x" />)
+          or an RDKit QSPR fallback labelled predicted.
+        </li>
+        <li>
+          Highly mucus-soluble polar odorants (<span className="mono">log K_am ≤ −3.5</span>, e.g. vanillin or short-chain acids)
+          partially sorb onto upstream respiratory turbinates at rest, whereas active sniffing (480 mL/s vs 150 mL/s) delivers a
+          larger fraction to the dorsal olfactory cleft (<Cite doi="10.1523/jneurosci.3736-13.2014" />).
+        </li>
+        <li>
+          Where available, implied gas-phase concentrations (ppmv) are compared against measured human odor detection thresholds (
+          <Cite doi="10.1093/chemse/bjr094" />) and vapor-pressure saturation (<Cite doi="10.1073/pnas.2116576119" />).
         </li>
       </ul>
     ),
@@ -92,8 +101,9 @@ export const STAGE_TEXT: Record<StageId, StageText> = {
           is anoctamin 2 (ANO2, TMEM16B) (<Cite doi={RZ} />).
         </li>
         <li>
-          The plots on the right come from a small kinetic model of one neuron driven by the strongest receptor. Its shapes follow
-          rodent and amphibian recordings; its parameter values are illustrative (schematic model).
+          The plots on the right come from a 6-state biophysical ODE model integrated by 4th-order Runge–Kutta (<Cite doi="10.1073/pnas.0504099102" />;{" "}
+          <Cite doi="10.1038/srep01251" />; <Cite doi={RZ} />), including Ca²⁺–CaM stimulation of PDE1C, CaMKII feedback on ACIII,
+          and conductance-based membrane potential (−65 mV to −5 mV).
         </li>
       </ul>
     ),
@@ -141,7 +151,11 @@ export const STAGE_TEXT: Record<StageId, StageText> = {
           glomerulus per receptor type is drawn.
         </li>
         <li>Which glomerulus belongs to which human receptor is not known, so the layout is schematic.</li>
-        <li>Lateral inhibition is modelled as subtraction of a weighted surround; its strength is illustrative.</li>
+        <li>
+          Interglomerular processing combines short-axon/periglomerular global divisive normalisation (<Cite doi="10.1016/j.neuron.2010.04.009" />;{" "}
+          <Cite doi="10.1016/j.neuron.2015.06.019" />) with mitral–granule contrast enhancement, raising Treves–Rolls population
+          sparseness without erasing broadly tuned odorants.
+        </li>
       </ul>
     ),
   },
@@ -159,7 +173,11 @@ export const STAGE_TEXT: Record<StageId, StageText> = {
           Definition of human primary olfactory cortex and its direct input from the bulb: <Cite doi="10.7554/elife.47177" />. Unlike other
           senses, olfaction has no pre-cortical thalamic relay.
         </li>
-        <li>Brightness follows the total bulb output in the model and is not a measured activity level (schematic).</li>
+        <li>
+          Piriform cortex recurrent feedback inhibition truncates late spike recruitment to yield a more concentration-invariant
+          identity signal (<Cite doi="10.1126/science.aat6904" />), whereas anterior olfactory nucleus and olfactory tubercle track
+          bulbar intensity more monotonically (schematic).
+        </li>
         <li>
           Older age lowers the brightness of the primary olfactory cortex, insula and hippocampus; the direction comes from
           fMRI (<Cite doi="10.18632/oncotarget.16977" />), the size is illustrative.

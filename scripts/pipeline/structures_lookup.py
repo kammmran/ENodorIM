@@ -11,7 +11,7 @@ import time
 
 import requests
 
-from .paths import RAW
+from .paths import PROCESSED, RAW
 
 CACHE = RAW / "pubchem" / "inchikey_to_structure.json"
 BATCH = 100
@@ -27,7 +27,20 @@ URL = (
 def _load() -> dict:
     if CACHE.exists():
         return json.loads(CACHE.read_text())
-    return {}
+    # Seed from committed predict_index.json on a fresh clone so we only query new keys.
+    seeded: dict = {}
+    pidx = PROCESSED / "predict_index.json"
+    if pidx.exists():
+        try:
+            mols = json.loads(pidx.read_text()).get("receptors", {}).get("molecules", [])
+            for m in mols:
+                if m.get("inchikey") and m.get("smiles"):
+                    seeded[m["inchikey"]] = dict(
+                        smiles=m["smiles"], name=m.get("name"), cid=m.get("cid"), formula=None, mw=None
+                    )
+        except Exception:
+            pass
+    return seeded
 
 
 def _save(d: dict) -> None:

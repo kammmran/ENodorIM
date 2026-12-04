@@ -84,12 +84,14 @@ Licences and citation terms for every source are in [data/SOURCES.md](data/SOURC
 
 | Step | What happens |
 |---|---|
-| `sources.py` | Cached downloads: M2OR, HGNC, UniProt, GPCRdb, AlphaFold DB, RCSB PDB, PubChem, Pyrfume, Crossref |
+| `sources.py` | Cached downloads: M2OR, HGNC, UniProt, GPCRdb, AlphaFold DB, RCSB PDB, PubChem, Pyrfume (`leffingwell`, `dravnieks_1985`, `keller_2016`, `mainland_2015`, `scott_2014`, `freesolve`, `mayhew_2022`, `abraham_2012`), Crossref |
 | `m2or.py` | Human single-compound experiments → one consensus result per receptor–odorant pair, using M2OR's published Pair-table rules. Contradictory pairs are kept as `inconclusive` with the reason instead of being dropped. Flags EC50 values fitted below the range these assays test |
-| `receptors.py` | Maps M2OR's several spellings per gene (`hOR10AC`, `OR 10G9`, old symbols) to HGNC symbols via symbol → alias → UniProt → sequence; adds class/family, structures |
-| `odorants.py` | Test odorants by InChIKey (PubChem), plus odor descriptors from Leffingwell, Dravnieks and Keller & Vosshall — matched on exact stereochemistry |
+| `pharmacology.py` | Fits continuous Hill cooperativity (`hill_n`), relative efficacy (`efficacy`), and empirical dose–response points from `mainland_2015/DR.tsv` (22,363 raw wells), plus literature-curated human OR pharmacology (`OR1D2 × undecanal` competitive antagonism; `OR6A2` covalent aldehydes) |
+| `physicochem.py` | Air–mucus partition coefficients ($\log_{10} K_{\text{am}}$ from `scott_2014` & `freesolve`, with cross-validated RDKit QSPR fallback), vapor pressure & boiling points (`mayhew_2022`), and human gas-phase odor detection thresholds (`abraham_2012`) |
+| `receptors.py` | Maps M2OR's several spellings per gene (`hOR10AC`, `OR 10G9`, old symbols) to HGNC symbols via symbol → alias → UniProt → sequence; adds class/family and 13 experimental cryo-EM structures (incl. 2026 `9LE0`–`9LE2`, `9LDW`, `9WPM`) |
+| `odorants.py` | 24 test odorants by InChIKey (PubChem), plus odor descriptors from Leffingwell, Dravnieks and Keller & Vosshall — matched on exact stereochemistry |
 | `genotypes.py` | Receptor genotype cases, comparing alleles measured in one paper so the genotype effect is not mixed with between-lab differences |
-| `structures.py` | Ligand contacts measured from the deposited PDB coordinates, with GPCRdb generic residue numbers |
+| `structures.py` | Ligand contacts (including covalent Schiff-base linkages) measured from deposited PDB coordinates (`8F76`, `9LE0`), mapped via Needleman–Wunsch alignment to GPCRdb generic residue numbers |
 | `references.py` | Citation metadata for every DOI (Crossref, DataCite fallback) |
 
 Output in `data/processed/`: `receptors.json`, `odorants.json`, `pairs.json`, `genotypes.json`, `references.json`, `summary.txt`.
@@ -111,10 +113,12 @@ attic/              superseded files kept out of the build (see attic/README.md)
 
 `src/model/` never imports from the interface, so the simulation can be tested and reused on its own:
 
-- `activation.ts` — Hill function, qualitative levels for screening-only agonists
-- `transduction.ts` — kinetic model of one sensory neuron (cAMP, Ca²⁺, Cl⁻, Vm, spikes)
-- `bulb.ts` — glomerular layout and lateral inhibition
-- `simulation.ts` — one complete run
+- `sorption.ts` — Stage 0 nasal airflow and air–mucus partitioning ($\log_{10} K_{\text{am}}$, upstream turbinate sorption, human ODT comparison)
+- `activation.ts` — generalized Hill–Langmuir activation (`hill_n`, relative `efficacy`, qualitative screening levels, antagonists)
+- `transduction.ts` — RK4 biophysical ODE model of one sensory neuron (Gαolf/ACIII, CaMKII & PDE1C cAMP feedback, Ca²⁺–CaM CNG desensitisation, ANO2 Cl⁻ amplification, conductance-based Vm, spikes, step & 2.5 Hz sniff waveforms)
+- `bulb.ts` — glomerular layout, short-axon/periglomerular global divisive normalisation, mitral–granule contrast enhancement, and Treves–Rolls sparseness
+- `mixture.ts` — Singh–Mainland–Reddy competitive binding with partial-agonist overshadowing and competitive receptor antagonism
+- `simulation.ts` — one complete run (including concentration-invariant piriform recurrent coding vs intensity-tracking AON/tubercle)
 - `modifiers.ts` — every person-selector multiplier, each with its source and a comment
 - `stimulus.ts` — the seam Phase 2 and 3 plug into
 
@@ -122,8 +126,9 @@ attic/              superseded files kept out of the build (see attic/README.md)
 
 Documented in full on the site's **How this works** page, with sources.
 
-- **Receptor activation** (`measured`): `a = C / (EC50 + C)` where an EC50 was measured; agonists known only from screening get a fixed qualitative level above the lowest concentration that gave a response. Mark size in the barcode encodes the evidence (dose–response · confirmed screen · single screening hit).
-- **Sensory neuron, bulb, cortex** (`schematic`): qualitatively correct shapes from rodent and amphibian recordings, with illustrative parameter values.
+- **Nasal airflow & sorption** (`measured` / `schematic`): partitions inhaled gas-phase ppmv into mucus via $K_{\text{am}} = C_{\text{air}}/C_{\text{mucus}}$ (`scott_2014`, `freesolve`) and models active-sniff rescue of strongly sorbed polar odorants.
+- **Receptor activation** (`measured`): `a = e · Cⁿ / (EC50ⁿ + Cⁿ)` where an EC50 was measured (`n` and `e` fitted from `mainland_2015/DR.tsv` when available, otherwise `1`); agonists known only from screening get a fixed qualitative level above the lowest concentration that gave a response. Mark size in the barcode encodes the evidence (dose–response · confirmed screen · single screening hit).
+- **Sensory neuron, bulb, cortex** (`schematic`): RK4 biophysical OSN cascade (Dougherty et al. 2005; De Palo et al. 2013; Reisert & Zhao 2011), global divisive glomerular normalisation (Olsen & Wilson 2010; Banerjee et al. 2015), and recurrent piriform concentration-tolerant coding (Bolding & Franks 2018; Zhou et al. 2019).
 - **Person selector**: only receptor genotype changes receptor activation, from allele data measured in one paper. Age applies a small documented shift *after* the receptor stage, shown with its source.
 
 ## Phases
@@ -212,16 +217,14 @@ The benchmark page on the site renders this table, the flat-versus-nested figure
 
 ### Mixtures
 
-Components compete for one binding site per receptor:
+Agonists and competitive antagonists compete for the orthosteric binding site per receptor (Singh et al. 2019; Reddy et al. 2018):
 
 ```
-a = Σ(Cᵢ/EC50ᵢ) / (1 + Σ(Cᵢ/EC50ᵢ))     with Cᵢ = fᵢ·C
-  = C / (EC50_mix + C),  EC50_mix = 1 / Σ(fᵢ/EC50ᵢ)
+a = Σ(eᵢ·Cᵢ/Kᵢ) / (1 + Σ(Cⱼ/Kⱼ))     with Cᵢ = fᵢ·C
+  = e_mix · C / (EC50_mix + C),  EC50_mix = 1 / Σ(fⱼ/Kⱼ),  e_mix = Σ(eᵢ·fᵢ/Kᵢ) / Σ(fⱼ/Kⱼ)
 ```
 
-So a mixture collapses to one effective EC50 per receptor — an ordinary Hill curve — and becomes a single `Stimulus` the
-whole simulation runs unchanged. The model only lets receptors respond *more* as components are added: real suppression and
-masking are **not** modelled, and the site says so prominently.
+So a mixture collapses to an effective potency `EC50_mix` and effective maximal efficacy `e_mix` per receptor, becoming a single `Stimulus` the whole simulation runs unchanged. Competitive antagonists (`eᵢ = 0`, such as undecanal blocking bourgeonal at `OR1D2`) and partial agonists (`0 < eᵢ < 1`) lower `e_mix` and genuinely suppress receptor activation; unmeasured antagonism and central configural synthesis remain stated limits.
 
 ## Limits the site states openly
 

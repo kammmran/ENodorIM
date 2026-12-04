@@ -15,11 +15,22 @@ from datetime import date
 
 import pandas as pd
 
-from . import genotypes, m2or, odorants, predict_index, receptors, references, structures, train_model
+from . import (
+    genotypes,
+    m2or,
+    odorants,
+    pharmacology,
+    physicochem,
+    predict_index,
+    receptors,
+    references,
+    structures,
+    train_model,
+)
 from .paths import PROCESSED
 from .sources import fetch_all
 
-STATUS_ORDER = {"agonist": 0, "inconclusive": 1, "non_agonist": 2}
+STATUS_ORDER = {"agonist": 0, "antagonist": 1, "inconclusive": 2, "non_agonist": 3}
 
 
 def _clean(x):
@@ -37,7 +48,7 @@ def write_json(name: str, payload) -> None:
     (PROCESSED / name).write_text(json.dumps(_clean(payload), ensure_ascii=False, separators=(",", ":")))
 
 
-def pair_record(p: m2or.Pair, with_receptor: bool = True) -> dict:
+def pair_record(p: m2or.Pair, hill_fit: dict | None = None, with_receptor: bool = True) -> dict:
     r = dict(status=p.status, quality=p.quality, provenance="measured")
     if with_receptor:
         r["receptor"] = p.gene
@@ -56,6 +67,13 @@ def pair_record(p: m2or.Pair, with_receptor: bool = True) -> dict:
         r["max_conc_um"] = p.max_conc_um
     if p.min_resp_um is not None:
         r["min_resp_um"] = p.min_resp_um
+    if hill_fit and p.status == "agonist":
+        r["hill_n"] = hill_fit["hill_n"]
+        r["efficacy"] = hill_fit["efficacy"]
+        if hill_fit.get("log_ec50_fit") is not None:
+            r["log_ec50_fit"] = hill_fit["log_ec50_fit"]
+        if hill_fit.get("dr_points"):
+            r["dr_points"] = hill_fit["dr_points"]
     r["n_positive"] = p.n_positive
     r["n_experiments"] = p.n_experiments
     r["dois"] = p.dois
@@ -72,7 +90,7 @@ def main(refresh: bool = False) -> None:
     gpcrdb = receptors.load_gpcrdb()
     mapper = receptors.SymbolMapper(hgnc, uni)
 
-    # --- M2OR -----------------------------------------------------------------
+    # --- M2OR + Mainland 2015 continuous Hill fits -------------------------
     raw, m2or_file = m2or.load_experiments()
     h = m2or.normalise_human(raw)
     mapping = {}
@@ -83,6 +101,7 @@ def main(refresh: bool = False) -> None:
     h["gene"] = h["gene"].map(lambda g: mapping[g][0])
     pairs = m2or.aggregate_pairs(h)
     mols = m2or.molecule_table(h)
+    hill_fits = pharmacology.fit_mainland_dr(mapper)
 
     ref_pairs = [p for p in pairs if p.allele == m2or.REF]
     by_gene_ref = defaultdict(list)
@@ -133,6 +152,89 @@ def main(refresh: bool = False) -> None:
                 out.append(dict(allele=allele, differs_for=diffs))
         return out
 
+    # --- test odorants + physicochemical nasal transport -------------------
+    leff = odorants.load_leffingwell()
+    drav = odorants.load_dravnieks()
+    keller = odorants.load_keller()
+    phys_builder = physicochem.PhysicochemBuilder()
+    m2or_keys = set(mols.index)
+    tested_count = Counter(p.inchikey for p in ref_pairs if p.status != "inconclusive")
+
+    curated_by_odorant: dict[str, list[dict]] = defaultdict(list)
+    for cp in pharmacology.CURATED_PAIRS:
+        row = {k: v for k, v in cp.items() if k != "odorant"}
+        curated_by_odorant[cp["odorant"]].append(row)
+
+    odorant_rows, pair_rows, seed_report = [], [], []
+    curated_agonists_by_gene: dict[str, list[dict]] = defaultdict(list)
+    for spec in odorants.SEEDS + odorants.EXTRAS:
+        pc = odorants.resolve(spec)
+        ik = pc["InChIKey"] if pc else None
+        cid = int(pc["CID"]) if pc and pc.get("CID") else None
+        smiles = pc.get("smiles") if pc else None
+        alternatives = sorted((k for k in m2or_keys if ik and k[:14] == ik[:14]),
+                              key=lambda k: -tested_count.get(k, 0))
+        match = "exact" if ik in m2or_keys else ("skeleton" if alternatives else "none")
+        m2or_ik = ik if ik in m2or_keys else (alternatives[0] if alternatives else None)
+        rows = sorted((p for p in pairs if p.inchikey == m2or_ik),
+                      key=lambda p: (p.allele != m2or.REF, STATUS_ORDER[p.status], p.gene))
+        ref_rows = [p for p in rows if p.allele == m2or.REF]
+        var_rows = [p for p in rows if p.allele != m2or.REF]
+
+        rec_pairs = [pair_record(p, hill_fits.get((p.gene, p.inchikey))) for p in ref_rows]
+        rec_by_gene = {rp["receptor"]: rp for rp in rec_pairs}
+        q_rank = {"primaryScreening": 1, "secondaryScreening": 2, "ec50": 3}
+        for cur in curated_by_odorant.get(spec["id"], []):
+            existing = rec_by_gene.get(cur["receptor"])
+            can_upgrade = (
+                existing is not None
+                and existing["status"] == "non_agonist"
+                and existing.get("quality") == "primaryScreening"
+                and (
+                    cur["status"] == "antagonist"
+                    or q_rank.get(cur.get("quality", ""), 0) > q_rank.get(existing.get("quality", ""), 0)
+                )
+            )
+            if existing is None or can_upgrade:
+                if existing is None:
+                    merged = dict(cur)
+                    rec_pairs.append(merged)
+                    rec_by_gene[cur["receptor"]] = merged
+                else:
+                    prev_exp = int(existing.get("n_experiments", 0))
+                    merged_dois = sorted(set(existing.get("dois", [])) | set(cur.get("dois", [])))
+                    merged_assays = sorted(set(existing.get("assays", [])) | set(cur.get("assays", [])))
+                    existing.update(cur)
+                    existing["n_experiments"] = prev_exp + int(cur.get("n_experiments", 1))
+                    existing["dois"] = merged_dois
+                    existing["assays"] = merged_assays
+                if cur["status"] == "agonist" and ik:
+                    curated_agonists_by_gene[cur["receptor"]].append(dict(
+                        inchikey=ik, name=spec["name"], quality=cur["quality"],
+                        log_ec50=cur.get("log_ec50"), dois=cur["dois"], curated=True,
+                    ))
+        rec_pairs.sort(key=lambda r: (STATUS_ORDER.get(r["status"], 9), r["receptor"]))
+
+        odorant_rows.append(dict(
+            id=spec["id"], name=spec["name"], inchikey=ik, m2or_inchikey=m2or_ik, m2or_match=match,
+            m2or_name=mols.at[m2or_ik, "name"] if m2or_ik else None,
+            stereo_alternatives_in_m2or=[dict(inchikey=k, name=mols.at[k, "name"], n_tested=tested_count.get(k, 0))
+                                         for k in alternatives if k != m2or_ik],
+            cid=cid, smiles=smiles,
+            formula=pc.get("MolecularFormula") if pc else None, mw=float(pc["MolecularWeight"]) if pc else None,
+            iupac=pc.get("IUPACName") if pc else None,
+            physics=phys_builder.for_odorant(cid, ik, smiles),
+            descriptors=(odorants.descriptors_for(ik, leff, drav) if ik else [])
+            + ([keller[cid]] if cid and cid in keller else []),
+            provenance="measured",
+        ))
+        pair_rows.append(dict(
+            odorant=spec["id"],
+            pairs=rec_pairs,
+            variant_pairs=[pair_record(p) for p in var_rows],
+        ))
+        seed_report.append((spec, ik, m2or_ik, match, ref_rows, var_rows, alternatives, rec_pairs))
+
     receptor_rows = []
     for s in universe:
         cls = receptors.classify(s)
@@ -141,6 +243,16 @@ def main(refresh: bool = False) -> None:
         tested = [p for p in by_gene_ref.get(s, []) if p.status != "inconclusive"]
         agon = sorted((p for p in tested if p.status == "agonist"),
                       key=lambda p: (p.log_ec50 is None, p.log_ec50 or 0))
+        ag_list = [dict(inchikey=p.inchikey, name=mols.at[p.inchikey, "name"], quality=p.quality,
+                        log_ec50=p.log_ec50, below_assay_range=p.ec50_below_assay_range, dois=p.dois)
+                   for p in agon]
+        seen_ik = {a["inchikey"] for a in ag_list}
+        tested_iks = {p.inchikey for p in tested}
+        for ca in curated_agonists_by_gene.get(s, []):
+            if ca["inchikey"] not in seen_ik:
+                ag_list.append(ca)
+                seen_ik.add(ca["inchikey"])
+            tested_iks.add(ca["inchikey"])
         locus = hg.at[s, "locus_type"] if s in hg.index else None
         receptor_rows.append(dict(
             gene=s, hgnc_id=hg.at[s, "hgnc_id"] if s in hg.index else None,
@@ -152,62 +264,32 @@ def main(refresh: bool = False) -> None:
             structure=dict(source="pdb", id=receptors.NATIVE_STRUCTURES[s]) if s in receptors.NATIVE_STRUCTURES
             else (dict(source="alphafold", id=af[acc]["entry"], version=af[acc]["version"], plddt=af[acc]["plddt"],
                        cif=af[acc]["cif"]) if acc in af else None),
-            n_tested=len(tested), n_agonists=len(agon), n_inconclusive=sum(p.status == "inconclusive" for p in by_gene_ref.get(s, [])),
-            agonists=[dict(inchikey=p.inchikey, name=mols.at[p.inchikey, "name"], quality=p.quality,
-                           log_ec50=p.log_ec50, below_assay_range=p.ec50_below_assay_range, dois=p.dois)
-                      for p in agon],
+            n_tested=len(tested_iks),
+            n_agonists=len(ag_list),
+            n_inconclusive=sum(p.status == "inconclusive" for p in by_gene_ref.get(s, [])),
+            agonists=ag_list,
             alleles_tested=sorted(alleles_by_gene.get(s, ())),
             functional_variants=variant_effects(s),
             m2or_names=sorted({k for k, v in mapping.items() if v[0] == s}),
         ))
 
-    # --- test odorants -------------------------------------------------------
-    leff = odorants.load_leffingwell()
-    drav = odorants.load_dravnieks()
-    keller = odorants.load_keller()
-    m2or_keys = set(mols.index)
-    tested_count = Counter(p.inchikey for p in ref_pairs if p.status != "inconclusive")
-    odorant_rows, pair_rows, seed_report = [], [], []
-    for spec in odorants.SEEDS + odorants.EXTRAS:
-        pc = odorants.resolve(spec)
-        ik = pc["InChIKey"] if pc else None
-        alternatives = sorted((k for k in m2or_keys if ik and k[:14] == ik[:14]),
-                              key=lambda k: -tested_count.get(k, 0))
-        match = "exact" if ik in m2or_keys else ("skeleton" if alternatives else "none")
-        m2or_ik = ik if ik in m2or_keys else (alternatives[0] if alternatives else None)
-        rows = sorted((p for p in pairs if p.inchikey == m2or_ik),
-                      key=lambda p: (p.allele != m2or.REF, STATUS_ORDER[p.status], p.gene))
-        ref_rows = [p for p in rows if p.allele == m2or.REF]
-        var_rows = [p for p in rows if p.allele != m2or.REF]
-        odorant_rows.append(dict(
-            id=spec["id"], name=spec["name"], inchikey=ik, m2or_inchikey=m2or_ik, m2or_match=match,
-            m2or_name=mols.at[m2or_ik, "name"] if m2or_ik else None,
-            stereo_alternatives_in_m2or=[dict(inchikey=k, name=mols.at[k, "name"], n_tested=tested_count.get(k, 0))
-                                         for k in alternatives if k != m2or_ik],
-            cid=pc.get("CID") if pc else None, smiles=pc.get("smiles") if pc else None,
-            formula=pc.get("MolecularFormula") if pc else None, mw=float(pc["MolecularWeight"]) if pc else None,
-            iupac=pc.get("IUPACName") if pc else None,
-            descriptors=(odorants.descriptors_for(ik, leff, drav) if ik else [])
-            + ([keller[int(pc["CID"])]] if pc and int(pc["CID"]) in keller else []),
-            provenance="measured",
-        ))
-        pair_rows.append(dict(
-            odorant=spec["id"],
-            pairs=[pair_record(p) for p in ref_rows],
-            variant_pairs=[pair_record(p) for p in var_rows],
-        ))
-        seed_report.append((spec, ik, m2or_ik, match, ref_rows, var_rows, alternatives))
-
     # --- genotypes and structures ---------------------------------------------
     inchikey_of = {o["id"]: o["m2or_inchikey"] for o in odorant_rows}
     genotype_cases = genotypes.build(h, inchikey_of) + genotypes.build_curated()
+    gpcrdb_by_pdb = {"8F76": "o51e2_human", "9LE0": "or6a2_human"}
     structure_rows = []
     for st in receptors.STRUCTURES:
         row = dict(st)
-        if st["pdb"] == "8F76":
-            row["contacts"] = structures.ligand_contacts("8F76", "PPI", "o51e2_human")
-            row["contacts_note"] = "Heavy atoms within 4 Å of propionate, measured from the deposited 8F76 coordinates."
-        row["bundled"] = st["pdb"] in structures.BUNDLED
+        pdb_id = st["pdb"]
+        if pdb_id in gpcrdb_by_pdb and st.get("ligand_id"):
+            lay = structures.chain_layout(pdb_id, st["ligand_id"])
+            row["receptor_chain"] = lay["receptor_chain"]
+            row["other_chains"] = lay["other_chains"]
+            row["contacts"] = structures.ligand_contacts(pdb_id, st["ligand_id"], gpcrdb_by_pdb[pdb_id])
+            row["contacts_note"] = (
+                f"Heavy atoms within 4 Å of {st['ligand']}, measured from the deposited {pdb_id} coordinates."
+            )
+        row["bundled"] = pdb_id in structures.BUNDLED
         structure_rows.append(row)
     structures.bundle()
 
@@ -248,7 +330,7 @@ def main(refresh: bool = False) -> None:
     ))
 
     meta = dict(built=date.today().isoformat(), m2or_file=m2or_file,
-                filters="Homo sapiens; single compounds (M2OR 'mono' or 'sum of isomers'); M2OR Pair-table consensus rules",
+                filters="Homo sapiens; single compounds (M2OR 'mono' or 'sum of isomers'); M2OR Pair-table consensus rules + Mainland 2015 continuous Hill/efficacy fits + curated literature pairs",
                 untested="Any receptor in receptors.json that is not listed for an odorant has not been tested with it.")
     write_json("receptors.json", dict(meta=meta, receptors=receptor_rows, structures=structure_rows))
     write_json("genotypes.json", dict(meta=meta, cases=genotype_cases))
@@ -259,17 +341,18 @@ def main(refresh: bool = False) -> None:
     # --- summary -------------------------------------------------------------
     buf = io.StringIO()
     with redirect_stdout(buf):
-        print_summary(h, pairs, ref_pairs, mapping, coding, receptor_rows, seed_report, refs, m2or_file)
+        print_summary(h, pairs, ref_pairs, mapping, coding, receptor_rows, seed_report, refs, m2or_file, hill_fits, phys_builder)
         print("\nGENOTYPE CASES (alleles compared within one paper)")
         print("\n".join(genotypes.check(genotype_cases)))
         print("\nPREDICTION INDEX (Phase 2 nearest-neighbour baseline)")
         print("\n".join(predict_index.summary(pindex, pblob)))
         print("\nLEARNED MODEL (per-receptor logistic regression)")
         print("\n".join(train_model.summary(model)))
-        c8 = next(r for r in structure_rows if r["pdb"] == "8F76")["contacts"]
-        print("\n8F76 propionate contacts (≤ 4 Å): " + ", ".join(
-            f"{c['residue'].title()}{c['number']}{('(' + c['generic_number'] + ')') if c['generic_number'] else ''}"
-            f" {c['distance']} Å" for c in c8))
+        for pid in ("8F76", "9LE0"):
+            st_row = next(r for r in structure_rows if r["pdb"] == pid)
+            print(f"\n{pid} ({st_row['receptor']} + {st_row['ligand']}) contacts (≤ 4 Å): " + ", ".join(
+                f"{c['residue'].title()}{c['number']}{('(' + c['generic_number'] + ')') if c['generic_number'] else ''}"
+                f" {c['distance']} Å [{c['kind']}]" for c in st_row["contacts"]))
     text = buf.getvalue()
     print(text)
     (PROCESSED / "summary.txt").write_text(text)
@@ -285,7 +368,7 @@ def _fmt_ec50(p: m2or.Pair) -> str:
     return ""
 
 
-def print_summary(h, pairs, ref_pairs, mapping, coding, receptor_rows, seed_report, refs, m2or_file):
+def print_summary(h, pairs, ref_pairs, mapping, coding, receptor_rows, seed_report, refs, m2or_file, hill_fits, phys_builder):
     line = "-" * 78
     print(line)
     print(f"DATA SUMMARY  (M2OR file: {m2or_file}; built {date.today().isoformat()})")
@@ -296,6 +379,8 @@ def print_summary(h, pairs, ref_pairs, mapping, coding, receptor_rows, seed_repo
     q = Counter((p.status, p.quality) for p in ref_pairs)
     print(f"Reference-allele pairs: agonist {st['agonist']:,} | non-agonist {st['non_agonist']:,} | inconclusive {st['inconclusive']:,}")
     print("   agonists by evidence: " + ", ".join(f"{k[1]} {v}" for k, v in sorted(q.items()) if k[0] == "agonist"))
+    print(f"Mainland 2015 continuous Hill/efficacy curves fitted from raw DR.tsv: {len(hill_fits)} reference-allele pairs")
+    print(f"Physicochemical nasal-sorption QSPR fallback (5-fold CV on Scott 2014 + FreeSolv, n={phys_builder.qspr_n}): R^2 = {phys_builder.qspr_r2:.3f}")
     with_ag = {p.gene for p in ref_pairs if p.status == "agonist"}
     tested = {p.gene for p in ref_pairs if p.status != "inconclusive"}
     print(f"HGNC protein-coding human OR genes: {len(coding)}")
@@ -318,12 +403,13 @@ def print_summary(h, pairs, ref_pairs, mapping, coding, receptor_rows, seed_repo
         print(f"   unmapped (kept as-is): {', '.join(unm)}")
 
     print(line)
-    print("TEST ODORANTS  (reference alleles; claimed = receptor named in the brief)")
+    print("TEST ODORANTS  (reference alleles; claimed = receptor named in brief / literature)")
     print(line)
-    for spec, ik, m2or_ik, match, ref_rows, var_rows, alts in seed_report:
-        ag = [p for p in ref_rows if p.status == "agonist"]
-        n_t = sum(p.status != "inconclusive" for p in ref_rows)
-        n_inc = sum(p.status == "inconclusive" for p in ref_rows)
+    for spec, ik, m2or_ik, match, ref_rows, var_rows, alts, rec_pairs in seed_report:
+        ag = [p for p in rec_pairs if p["status"] == "agonist"]
+        ant = [p for p in rec_pairs if p["status"] == "antagonist"]
+        n_t = sum(p["status"] != "inconclusive" for p in rec_pairs)
+        n_inc = sum(p["status"] == "inconclusive" for p in rec_pairs)
         print(f"\n{spec['name']}  [{ik}]")
         if match != "exact":
             print(f"   M2OR match: {match} -> {m2or_ik}")
@@ -333,14 +419,23 @@ def print_summary(h, pairs, ref_pairs, mapping, coding, receptor_rows, seed_repo
             ag_a = [p for p in arows if p.status == "agonist"]
             print(f"   other stereo form in M2OR: {a}  tested on {sum(p.status != 'inconclusive' for p in arows)}, "
                   f"agonists: {', '.join(f'{p.gene} ({p.quality}{(', ' + _fmt_ec50(p)) if _fmt_ec50(p) else ''})' for p in ag_a) or 'none'}")
-        print(f"   tested on {n_t} receptors, {len(ag)} agonists" + (f", {n_inc} inconclusive" if n_inc else ""))
-        for p in ag:
-            print(f"     + {p.gene:9s} {p.quality:19s} {_fmt_ec50(p):34s} {'; '.join(p.dois)[:60]}")
+        extra_str = (f", {len(ant)} antagonist" if ant else "") + (f", {n_inc} inconclusive" if n_inc else "")
+        print(f"   tested on {n_t} receptors, {len(ag)} agonists{extra_str}")
+        for p in ref_rows:
+            if p.status == "agonist":
+                print(f"     + {p.gene:9s} {p.quality:19s} {_fmt_ec50(p):34s} {'; '.join(p.dois)[:60]}")
+        for p in rec_pairs:
+            if p.get("curation"):
+                tag = "antagonist" if p["status"] == "antagonist" else p["quality"]
+                pot = (f"IC50 {10 ** p['log_ic50'] * 1e6:,.3g} µM" if p.get("log_ic50") is not None
+                       else f"EC50 {10 ** p['log_ec50'] * 1e6:,.3g} µM" if p.get("log_ec50") is not None else "curated")
+                print(f"     * {p['receptor']:9s} {tag:19s} {pot:34s} {'; '.join(p['dois'])[:60]}")
         for c in spec["claimed"]:
-            hit = next((p for p in ref_rows if p.gene == c), None)
+            hit = next((p for p in rec_pairs if p["receptor"] == c), None)
             vhit = [p for p in var_rows if p.gene == c]
-            verdict = ("CONFIRMED agonist" if hit and hit.status == "agonist" else
-                       f"in data but {hit.status}" if hit else
+            verdict = ("CONFIRMED agonist" + (" (curated)" if hit.get("curation") else "") if hit and hit["status"] == "agonist" else
+                       "CONFIRMED antagonist (curated)" if hit and hit["status"] == "antagonist" else
+                       f"in data but {hit['status']}" if hit else
                        ("only variant alleles tested: " + ", ".join(f"{p.allele}={p.status}" for p in vhit)) if vhit else
                        "NOT in M2OR for this molecule")
             print(f"   claim {c}: {verdict}")

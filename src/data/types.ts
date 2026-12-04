@@ -1,7 +1,7 @@
 // Shapes of the JSON written by scripts/pipeline (data/processed/*.json).
 
 export type Provenance = "measured" | "predicted" | "schematic";
-export type PairStatus = "agonist" | "non_agonist" | "inconclusive";
+export type PairStatus = "agonist" | "antagonist" | "non_agonist" | "inconclusive";
 export type Quality = "ec50" | "secondaryScreening" | "primaryScreening" | "screening";
 
 export interface Meta {
@@ -17,6 +17,12 @@ export interface Ec50Value {
   rounded: boolean;
 }
 
+export interface DrPoint {
+  log_c: number;
+  a: number;
+  sem: number;
+}
+
 export interface PairRecord {
   receptor: string;
   allele?: string;
@@ -25,9 +31,21 @@ export interface PairRecord {
   provenance: Provenance;
   reason?: string;
   log_ec50?: number;
+  log_ec50_fit?: number;
   ec50_values?: Ec50Value[];
   log_ec50_gt?: number;
   ec50_below_assay_range?: boolean;
+  /** Hill cooperativity slope when fitted from continuous multi-point dose-response data. */
+  hill_n?: number;
+  /** Relative maximal efficacy (0–1) normalized to the strongest agonist on that receptor. */
+  efficacy?: number;
+  /** Empirical baseline-subtracted dose-response points (Mainland et al. 2015 DR.tsv). */
+  dr_points?: DrPoint[];
+  /** Inhibitory potency log10(IC50 in M) for competitive antagonists. */
+  log_ic50?: number;
+  antagonist_targets?: string[];
+  /** Provenance note for pairs curated from peer-reviewed papers outside the M2OR snapshot. */
+  curation?: string;
   max_conc_um?: number;
   min_resp_um?: number;
   n_positive: number;
@@ -67,6 +85,29 @@ export interface KellerDescriptors {
 }
 export type DescriptorSet = LeffingwellDescriptors | DravnieksDescriptors | KellerDescriptors;
 
+export interface OdorantPhysics {
+  log_p: number;
+  tpsa: number;
+  hbd: number;
+  hba: number;
+  /** log10(C_air / C_mucus) dimensionless molar partition coefficient. */
+  log_kam: number;
+  kam_source: "scott_2014" | "freesolve" | "qspr_rdkit";
+  kam_doi: string;
+  kam_provenance: Provenance;
+  dg_hyd_kcal: number | null;
+  sorption_zone: string;
+  vp_pa: number | null;
+  vp_provenance: Provenance | null;
+  bp_c: number | null;
+  bp_provenance: Provenance | null;
+  transport_prob: number | null;
+  odt_ppm: number | null;
+  odt_air_M: number | null;
+  odt_mucus_M: number | null;
+  odt_doi: string | null;
+}
+
 export interface Odorant {
   id: string;
   name: string;
@@ -80,6 +121,7 @@ export interface Odorant {
   formula: string | null;
   mw: number | null;
   iupac: string | null;
+  physics?: OdorantPhysics | null;
   descriptors: DescriptorSet[];
   provenance: Provenance;
 }
@@ -132,6 +174,8 @@ export interface StructureEntry {
   doi: string;
   note: string;
   bundled: boolean;
+  receptor_chain?: string;
+  other_chains?: string[];
   contacts?: StructureContact[];
   contacts_note?: string;
 }

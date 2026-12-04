@@ -1,9 +1,11 @@
 ------------------------------------------------------------------------------
-DATA SUMMARY  (M2OR file: M2OR_20230428.csv; built 2026-10-07)
+DATA SUMMARY  (M2OR file: M2OR_20230428.csv; built 2026-12-04)
 ------------------------------------------------------------------------------
 Human single-compound experiments: 47,316  ->  consensus pairs: 37,849 (reference alleles 27,503, variant alleles 10,346)
 Reference-allele pairs: agonist 1,306 | non-agonist 25,827 | inconclusive 370
    agonists by evidence: ec50 545, primaryScreening 651, secondaryScreening 110
+Mainland 2015 continuous Hill/efficacy curves fitted from raw DR.tsv: 75 reference-allele pairs
+Physicochemical nasal-sorption QSPR fallback (5-fold CV on Scott 2014 + FreeSolv, n=673): R^2 = 0.759
 HGNC protein-coding human OR genes: 417
 Human ORs tested in M2OR (reference allele): 422  |  with >= 1 agonist: 235 (230 of them protein-coding in HGNC)
 Pairs with a numeric EC50: 513 reference-allele (42 only from Mainland 2015 whole-log values), 791 incl. variant alleles; censored (EC50 > x): 32
@@ -11,7 +13,7 @@ Pairs with a numeric EC50: 513 reference-allele (42 only from Mainland 2015 whol
 M2OR gene names -> HGNC symbols: {'symbol': 410, 'uniprot': 34, 'unmapped': 4, 'alias': 25, 'sequence': 1}
    unmapped (kept as-is): OR11H13, OR2T32, ORM2B, ORN4C
 ------------------------------------------------------------------------------
-TEST ODORANTS  (reference alleles; claimed = receptor named in the brief)
+TEST ODORANTS  (reference alleles; claimed = receptor named in brief / literature)
 ------------------------------------------------------------------------------
 
 propionic acid  [XBDQKXXYIPTUBI-UHFFFAOYSA-N]
@@ -385,6 +387,156 @@ phenylacetaldehyde  [DTUQWGWMVIHBKE-UHFFFAOYSA-N]
      + OR8B12    primaryScreening                                       10.1038/sdata.2015.2
      + OR8B2     primaryScreening                                       10.1038/sdata.2015.2
 
+octanal  [NUJGJRNETVAIRJ-UHFFFAOYSA-N]
+   tested on 283 receptors, 6 agonists, 3 inconclusive
+     + OR10G7    primaryScreening                                       10.1038/sdata.2015.2
+     + OR1A2     ec50                EC50 4.3 µM                        10.1016/j.jsb.2007.04.013; 10.1038/sdata.2015.2
+     + OR1D2     ec50                EC50 513 µM                        10.1038/sdata.2015.2; 10.1093/chemse/bju073; 10.1126/science
+     + OR2W1     ec50                EC50 43.6 µM                       10.1016/j.foodchem.2021.131680; 10.1038/sdata.2015.2; 10.109
+     + OR56A5    primaryScreening                                       10.1038/sdata.2015.2
+     * OR6A2     ec50                EC50 10 µM                         10.1016/j.cell.2025.12.017; 10.1038/sdata.2015.2; 10.1126/sc
+   claim OR6A2: CONFIRMED agonist (curated)
+   claim OR1A1: in data but inconclusive
+   claim OR2W1: CONFIRMED agonist
+   variant alleles of claimed receptors: OR2W1_D296N=agonist EC50 75.3 µM; OR2W1_M81V=agonist EC50 155 µM; OR1A1_R128H=non_agonist; OR1A1_V233M=non_agonist; OR1A1_P285S=non_agonist
+
+nonanal  [GYHFUZHODSMOHU-UHFFFAOYSA-N]
+   tested on 31 receptors, 8 agonists
+     + OR10G8    ec50                EC50 61 µM                         10.1021/acscentsci.1c01495
+     + OR10S1    ec50                EC50 360 µM                        10.1021/acs.biochem.8b01208
+     + OR1A2     primaryScreening                                       10.1016/j.jsb.2007.04.013
+     + OR1D2     ec50                EC50 1.95e+04 µM                   10.1093/chemse/bju073
+     + OR1G1     primaryScreening                                       10.1093/chemse/bji002
+     + OR2W1     ec50                EC50 124 µM                        10.1016/j.foodchem.2021.131680; 10.1093/chemse/bjw117; 10.11
+     + OR52A1    ec50                EC50 500 µM                        10.1021/acscentsci.1c01495
+     * OR6A2     secondaryScreening  curated                            10.1016/j.cell.2025.12.017
+   claim OR6A2: CONFIRMED agonist (curated)
+   claim OR2W1: CONFIRMED agonist
+   variant alleles of claimed receptors: OR2W1_M81V=agonist EC50 416 µM; OR2W1_D296N=agonist EC50 164 µM
+
+(E)-2-decenal  [MMFCJPPRCYDLLZ-CMDGGOBGSA-N]
+   other stereo form in M2OR: MMFCJPPRCYDLLZ-UHFFFAOYSA-N  tested on 1, agonists: none
+   tested on 276 receptors, 28 agonists, 8 inconclusive
+     + OR10G7    primaryScreening                                       10.1038/sdata.2015.2
+     + OR10J5    primaryScreening                                       10.1038/sdata.2015.2
+     + OR10K1    primaryScreening                                       10.1038/sdata.2015.2
+     + OR10T2    primaryScreening                                       10.1038/sdata.2015.2
+     + OR10Z1    primaryScreening                                       10.1038/sdata.2015.2
+     + OR11G2    primaryScreening                                       10.1038/sdata.2015.2
+     + OR11H1    primaryScreening                                       10.1038/sdata.2015.2
+     + OR14A2    ec50                EC50 1e+03 µM (±0.5 log, rounded)  10.1038/sdata.2015.2
+     + OR14K1    primaryScreening                                       10.1038/sdata.2015.2
+     + OR14L1    primaryScreening                                       10.1038/sdata.2015.2
+     + OR1C1     primaryScreening                                       10.1038/sdata.2015.2
+     + OR1N2     primaryScreening                                       10.1038/sdata.2015.2
+     + OR2A2     primaryScreening                                       10.1038/sdata.2015.2
+     + OR2A4     primaryScreening                                       10.1038/sdata.2015.2
+     + OR2L2     primaryScreening                                       10.1038/sdata.2015.2
+     + OR2L3     primaryScreening                                       10.1038/sdata.2015.2
+     + OR2T34    primaryScreening                                       10.1038/sdata.2015.2
+     + OR4F4     primaryScreening                                       10.1038/sdata.2015.2
+     + OR4F5     primaryScreening                                       10.1038/sdata.2015.2
+     + OR51B6    primaryScreening                                       10.1038/sdata.2015.2
+     + OR56A4    primaryScreening                                       10.1038/sdata.2015.2
+     + OR5D16    primaryScreening                                       10.1038/sdata.2015.2
+     + OR5H1     primaryScreening                                       10.1038/sdata.2015.2
+     + OR6F1     primaryScreening                                       10.1038/sdata.2015.2
+     + OR6N2     primaryScreening                                       10.1038/sdata.2015.2
+     + OR6P1     primaryScreening                                       10.1038/sdata.2015.2
+     + OR9K2     primaryScreening                                       10.1038/sdata.2015.2
+     * OR6A2     secondaryScreening  curated                            10.1016/j.cell.2025.12.017; 10.1038/sdata.2015.2; 10.1186/20
+   claim OR6A2: CONFIRMED agonist (curated)
+
+undecanal  [KMPQYAYAQWNLME-UHFFFAOYSA-N]
+   tested on 282 receptors, 11 agonists, 1 antagonist, 3 inconclusive
+     + OR11H1    primaryScreening                                       10.1038/sdata.2015.2
+     + OR2T4     ec50                EC50 20 µM                         10.1021/acs.biochem.8b01208; 10.1038/sdata.2015.2
+     + OR2W1     primaryScreening                                       10.1038/sdata.2015.2
+     + OR4F4     primaryScreening                                       10.1038/sdata.2015.2
+     + OR51B6    primaryScreening                                       10.1038/sdata.2015.2
+     + OR51I1    primaryScreening                                       10.1038/sdata.2015.2
+     + OR52N5    primaryScreening                                       10.1038/sdata.2015.2
+     + OR52W1    primaryScreening                                       10.1038/sdata.2015.2
+     + OR56A4    ec50                EC50 0.1 µM (±0.5 log, rounded)    10.1038/sdata.2015.2
+     + OR5J2     primaryScreening                                       10.1038/sdata.2015.2
+     + OR8B2     primaryScreening                                       10.1038/sdata.2015.2
+     * OR1D2     antagonist          IC50 2.51 µM                       10.1038/sdata.2015.2; 10.1126/science.1080376
+   claim OR1D2: CONFIRMED antagonist (curated)
+   claim OR2T4: CONFIRMED agonist
+
+linalool  [CDOSHBSSFJOMGT-UHFFFAOYSA-N]
+   tested on 392 receptors, 6 agonists, 2 inconclusive
+     + OR1A1     ec50                EC50 > 1e+03 µM                    10.1016/j.jsb.2007.04.013; 10.1038/sdata.2015.2; 10.1093/che
+     + OR1C1     ec50                EC50 1 µM (±0.5 log, rounded)      10.1038/sdata.2015.2; 10.1371/journal.pone.0267356
+     + OR1D2     ec50                EC50 55 µM                         10.1038/sdata.2015.2; 10.1093/chemse/bju073; 10.1371/journal
+     + OR1N2     ec50                EC50 100 µM (±0.5 log, rounded)    10.1038/sdata.2015.2; 10.1371/journal.pone.0267356
+     + OR2W1     ec50                EC50 > 1e+03 µM                    10.1016/j.foodchem.2021.131680; 10.1038/sdata.2015.2; 10.109
+     + OR56A5    primaryScreening                                       10.1038/sdata.2015.2
+   claim OR1C1: CONFIRMED agonist
+   claim OR1N2: CONFIRMED agonist
+   variant alleles of claimed receptors: OR1N2_W37R_V244G_T301M=agonist EC50 100 µM (±0.5 log, rounded)
+
+citral  [WTEVQBCEXWBHNA-JXMROGBWSA-N]
+   other stereo form in M2OR: WTEVQBCEXWBHNA-UHFFFAOYSA-N  tested on 7, agonists: OR1A1 (ec50, EC50 16.1 µM), OR1A2 (ec50, EC50 14.7 µM), OR51A4 (ec50, EC50 235 µM), OR52B2 (ec50, EC50 1.8e+04 µM)
+   tested on 281 receptors, 15 agonists, 3 inconclusive
+     + OR10A5    primaryScreening                                       10.1038/sdata.2015.2
+     + OR1A1     secondaryScreening                                     10.1038/sdata.2015.2
+     + OR1D2     ec50                EC50 30.2 µM                       10.1038/sdata.2015.2; 10.1093/chemse/bju073
+     + OR1J1     primaryScreening                                       10.1038/sdata.2015.2
+     + OR2D2     primaryScreening                                       10.1038/sdata.2015.2
+     + OR4A5     secondaryScreening                                     10.1038/sdata.2015.2
+     + OR51A2    secondaryScreening                                     10.1038/sdata.2015.2
+     + OR51B2    primaryScreening                                       10.1038/sdata.2015.2
+     + OR51B6    primaryScreening                                       10.1038/sdata.2015.2
+     + OR51E1    primaryScreening                                       10.1038/sdata.2015.2
+     + OR51I1    primaryScreening                                       10.1038/sdata.2015.2
+     + OR52A5    primaryScreening                                       10.1038/sdata.2015.2
+     + OR52H1    primaryScreening                                       10.1038/sdata.2015.2
+     + OR52N5    primaryScreening                                       10.1038/sdata.2015.2
+     + OR52W1    secondaryScreening                                     10.1038/sdata.2015.2
+   claim OR1D2: CONFIRMED agonist
+
+coumarin  [ZYGHJZDHTFUPRJ-UHFFFAOYSA-N]
+   tested on 31 receptors, 8 agonists
+     + OR11H12   ec50                EC50 92 µM                         10.1021/acscentsci.1c01495
+     + OR1C1     ec50                EC50 1 µM (±0.5 log, rounded)      10.1038/sdata.2015.2
+     + OR1G1     primaryScreening                                       10.1093/chemse/bji002
+     + OR2B11    ec50                EC50 1e+03 µM (±0.5 log, rounded)  10.1038/sdata.2015.2
+     + OR2J2     ec50                EC50 208 µM                        10.1126/scisignal.2000016
+     + OR2W1     ec50                EC50 86.1 µM                       10.1016/j.foodchem.2021.131680; 10.1093/chemse/bjw117; 10.11
+     + OR5P3     ec50                EC50 7.5 µM                        10.1038/sdata.2015.2; 10.1126/scisignal.2000016
+     + OR8U3     ec50                EC50 10 µM                         10.1021/acscentsci.1c01495
+   claim OR1C1: CONFIRMED agonist
+   claim OR2B11: CONFIRMED agonist
+   claim OR5P3: CONFIRMED agonist
+   variant alleles of claimed receptors: OR2B11_V198M=agonist EC50 1e+03 µM (±0.5 log, rounded); OR2B11_V198M_T293I_D300G=agonist EC50 100 µM (±0.5 log, rounded); OR2B11_V198M_G223D=non_agonist; OR2B11_I130S_V198M=non_agonist
+
+acetophenone  [KWOLFJPFCHCOCG-UHFFFAOYSA-N]
+   tested on 234 receptors, 20 agonists, 3 inconclusive
+     + OR10G7    secondaryScreening                                     10.1038/sdata.2015.2
+     + OR11H12   ec50                EC50 5 µM                          10.1021/acscentsci.1c01495; 10.1038/sdata.2015.2
+     + OR14A2    primaryScreening                                       10.1038/sdata.2015.2
+     + OR1S2     primaryScreening                                       10.1038/sdata.2015.2
+     + OR2A1     primaryScreening                                       10.1038/sdata.2015.2
+     + OR2M3     primaryScreening                                       10.1038/sdata.2015.2
+     + OR2T4     primaryScreening                                       10.1038/sdata.2015.2
+     + OR2W1     ec50                EC50 42.5 µM                       10.1038/sdata.2015.2; 10.1126/scisignal.2000016
+     + OR2Z1     primaryScreening                                       10.1038/sdata.2015.2
+     + OR3A1     primaryScreening                                       10.1038/sdata.2015.2
+     + OR3A2     primaryScreening                                       10.1038/sdata.2015.2
+     + OR4K3     primaryScreening                                       10.1038/sdata.2015.2
+     + OR4N2     primaryScreening                                       10.1038/sdata.2015.2
+     + OR4S2     primaryScreening                                       10.1038/sdata.2015.2
+     + OR4X2     primaryScreening                                       10.1038/sdata.2015.2
+     + OR51T1    primaryScreening                                       10.1038/sdata.2015.2
+     + OR5A2     primaryScreening                                       10.1038/sdata.2015.2
+     + OR5P3     ec50                EC50 126 µM                        10.1038/sdata.2015.2; 10.1126/scisignal.2000016
+     + OR7D4     primaryScreening                                       10.1038/sdata.2015.2
+     + OR8U3     ec50                EC50 3 µM                          10.1021/acscentsci.1c01495; 10.1038/sdata.2015.2
+   claim OR2W1: CONFIRMED agonist
+   claim OR5P3: CONFIRMED agonist
+   variant alleles of claimed receptors: OR2W1_D296N=agonist
+
 ------------------------------------------------------------------------------
 MOST BROADLY TUNED (reference allele, >= 20 molecules tested)
 ------------------------------------------------------------------------------
@@ -406,7 +558,13 @@ MOST BROADLY TUNED (reference allele, >= 20 molecules tested)
 ------------------------------------------------------------------------------
 REFERENCES
 ------------------------------------------------------------------------------
-54 references; unresolved DOIs: 0 []
+70 references; unresolved DOIs: 0 []
+   10.1007/s10822-014-9747-x           Mobley & Guthrie       2014  FreeSolv: a database of experimental and calculated hydration free ene
+   10.1016/j.cell.2025.12.017          Wang et al.            2026  Structural decoding of reversible covalent linkage of odorants in huma
+   10.1016/j.cell.2025.12.018          Han et al.             2026  Mechanistic insights into fatty acid odor detection mediated by class 
+   10.1016/j.cub.2020.04.086           Pfister et al.         2020  Odorant Receptor Inhibition Is Fundamental to Odor Encoding
+   10.1016/j.neuron.2010.04.009        Olsen et al.           2010  Divisive Normalization in Olfactory Population Codes
+   10.1016/j.neuron.2015.06.019        Banerjee et al.        2015  An Interglomerular Circuit Gates Glomerular Output and Implements Gain
    10.1016/s0092-8674(94)90562-2       Chess et al.           1994  Allelic inactivation regulates olfactory receptor gene expression
    10.1038/nature06162                 Keller et al.          2007  Genetic variation in a human odorant receptor alters odour perception
    10.1038/nn.3598                     Mainland et al.        2014  The missense of smell: functional variability in the human odorant rec
@@ -414,21 +572,32 @@ REFERENCES
    10.1038/s41586-023-05798-y          Billesbølle et al.     2023  Structural basis of odorant recognition by a human odorant receptor
    10.1038/s41586-024-08126-0          de March et al.        2024  Engineered odorant receptors illuminate the basis of odour discriminat
    10.1038/sdata.2015.2                Mainland et al.        2015  Human olfactory receptor responses to odorants
+   10.1038/srep01251                   De Palo et al.         2013  Common dynamical features of sensory adaptation in photoreceptors and 
+   10.1073/pnas.0504099102             Dougherty et al.       2005  Computational model of the cAMP-mediated sensory response and calcium-
    10.1073/pnas.1804106115             Trimmer et al.         2019  Genetic variation across the human olfactory receptor repertoire alter
+   10.1073/pnas.1813230116             Singh et al.           2019  Competitive binding predicts nonlinear responses of olfactory receptor
    10.1073/pnas.2101209118             Iravani et al.         2021  The human olfactory bulb processes odor valence representation and cue
+   10.1073/pnas.2116576119             Mayhew et al.          2022  Transport features predict if a molecule is odorous
    10.1085/jgp.201110645               Reisert & Zhao         2011  Response kinetics of olfactory receptor neurons and the implications i
+   10.1093/chemse/bjr094               Abraham et al.         2012  An Algorithm for 353 Odor Detection Thresholds in Humans
    10.1093/chemse/bjs049               McRae et al.           2012  Genetic Variation in the Odorant Receptor OR2J3 Is Associated with the
    10.1093/nar/gkac888                 Seal et al.            2023  Genenames.org: the HGNC resources in 2023
    10.1093/nar/gkad1011                Varadi et al.          2024  AlphaFold Protein Structure Database in 2024: providing structure cove
    10.1093/nar/gkad886                 Lalis et al.           2024  M2OR: a database of olfactory receptor–odorant pairs for understanding
    10.1093/nar/gkae1010                The UniProt Consortium 2025  UniProt: the Universal Protein Knowledgebase in 2025
    10.1093/nar/gkae1065                Herrera et al.         2025  GPCRdb in 2025: adding odorant receptors, data mapper, structure simil
+   10.1126/science.1080376             Spehr et al.           2003  Identification of a Testicular Odorant Receptor Mediating Human Sperm 
    10.1126/science.aal2014             Keller et al.          2017  Predicting human olfactory perception from chemical features of odor m
+   10.1126/science.aat6904             Bolding & Franks       2018  Recurrent cortical circuits implement concentration-invariant odor cod
+   10.1126/science.abg3067             Orecchioni et al.      2022  Olfactory receptor 2 in vascular macrophages drives atherosclerosis by
    10.1126/science.ade4401             Lee et al.             2023  A principal odor map unifies diverse tasks in olfactory perception
+   10.1186/2044-7248-1-22              Eriksson et al.        2012  A genetic variant near olfactory receptor genes influences cilantro pr
    10.1186/s12868-016-0287-2           Keller & Vosshall      2016  Olfactory perception of chemically diverse molecules
    10.1371/journal.pbio.0050284        Menashe et al.         2007  Genetic Elucidation of Human Hyperosmia to Isovaleric Acid
    10.1371/journal.pone.0002640        Maresh et al.          2008  Principles of Glomerular Organization in the Human Olfactory Bulb – Im
+   10.1523/jneurosci.3736-13.2014      Scott et al.           2014  Tuning to Odor Solubility and Sorption Pattern in Olfactory Epithelial
    10.18632/oncotarget.16977           Martinez et al.        2017  Different patterns of age-related central olfactory decline in men and
+   10.7554/elife.34958                 Reddy et al.           2018  Antagonism in olfactory receptor neurons and its implications for the 
    10.7554/elife.47177                 Zhou et al.            2019  Characterizing functional pathways of the human olfactory system
    https://openreview.net/forum?id=q9VherQJd8_ Hladiš et al.          2023  Matching receptor to odorant with protein language and graph neural ne
    https://github.com/BioMachineLearning/openpom BioMachineLearning     2023  OpenPOM: open-source Principal Odor Map
@@ -439,7 +608,7 @@ GENOTYPE CASES (alleles compared within one paper)
    OR10G4 × guaiacol (curated) [10.1038/nn.3598]: reference: agonist EC50 0.0398 µM; APT (2 aa): agonist EC50 0.02 µM; VLT (5 aa): agonist EC50 3.16 µM; ALI (8 aa): non_agonist
 
 PREDICTION INDEX (Phase 2 nearest-neighbour baseline)
-   hold-one-out over 142 molecules with enough ground truth: top-ranked prediction correct 61% of the time (n = 138); precision 0.48, recall 0.13 at score >= 0.5
+   hold-one-out over 142 molecules with enough ground truth: top-ranked prediction correct 62% of the time (n = 138); precision 0.48, recall 0.13 at score >= 0.5
    receptor reference set: 654 molecules, 1306 measured agonist pairs (median 4 receptors tested per molecule)
    descriptor reference set: 3522 molecules with expert odor labels
    fingerprints: 1044 KiB (2048-bit Morgan, radius 2, chirality on)
@@ -449,4 +618,6 @@ LEARNED MODEL (per-receptor logistic regression)
    mean ROC-AUC: learned 0.691 vs neighbours 0.677  (better on 22/31 receptors) -> learned model wins on average
    mean average precision: learned 0.422 vs neighbours 0.380
 
-8F76 propionate contacts (≤ 4 Å): His180(45.52x52) 2.4 Å, Gln181 2.65 Å, Arg262(6.59x59) 2.66 Å, Gly198(5.39x40) 3.29 Å, Phe155(4.57x57) 3.56 Å, Ile202(5.43x44) 3.6 Å, Ser258(6.55x55) 3.65 Å, His104(3.33x33) 3.66 Å, Leu158(4.60x60) 3.72 Å
+8F76 (OR51E2 + propionate) contacts (≤ 4 Å): His180(45.52x52) 2.4 Å [salt bridge / H-bond], Gln181 2.65 Å [H-bond], Arg262(6.59x59) 2.66 Å [salt bridge / H-bond], Gly198(5.39x40) 3.29 Å [packing], Phe155(4.57x57) 3.56 Å [packing], Ile202(5.43x44) 3.6 Å [packing], Ser258(6.55x55) 3.65 Å [packing], His104(3.33x33) 3.66 Å [packing], Leu158(4.60x60) 3.72 Å [packing]
+
+9LE0 (bmOR6A2 + octanal) contacts (≤ 4 Å): Lys157(4.60x60) 1.27 Å [covalent (Schiff base)], Tyr71(2.53x53) 3.09 Å [packing], Phe249(6.47x47) 3.49 Å [packing], Ile204(5.46x46) 3.5 Å [packing], Tyr257(6.55x55) 3.55 Å [packing], Gly106(3.36x36) 3.65 Å [packing], Leu103(3.33x33) 3.74 Å [packing], Ser253(6.51x51) 3.85 Å [packing], Ala201(5.43x43) 3.88 Å [packing], Cys107(3.37x37) 3.93 Å [packing]

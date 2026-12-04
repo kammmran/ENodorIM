@@ -13,10 +13,12 @@ import { StructureViewer, residueName } from "../ui/StructureViewer";
 import { useSimulation } from "./simulationParts";
 
 const CONSENSUS_FOR = (r: Receptor): string[] => {
-  if (r.family === 51 || r.family === 52 || r.family === 56) return r.family === 52 ? ["8HTI", "8UXV"] : ["8UXV"];
+  if (r.family === 51 || r.family === 52 || r.family === 56) return r.family === 52 ? ["8HTI", "8W77", "8UXV"] : ["8UXV"];
   if (r.family === 1) return ["8UXY"];
   if (r.family === 2) return ["8UY0"];
   if (r.family === 4) return ["8UYQ"];
+  if (r.family === 5) return ["9WPM"];
+  if (r.family === 6) return r.gene === "OR6A2" ? ["9LE1", "9LE2", "9LDW", "9LDV"] : ["9LDW", "9LDV"];
   return [];
 };
 
@@ -40,7 +42,7 @@ export function ReceptorExplorer({ gene }: { gene?: string }) {
   const matches = q ? data.receptors.filter((r) => r.gene.includes(q)).map((r) => r.gene) : [];
   const selected = gene && data.receptorIndex.has(gene) ? gene : null;
   const counts = useMemo(() => {
-    const c = { agonist: 0, non_agonist: 0, inconclusive: 0, untested: 0 };
+    const c = { agonist: 0, antagonist: 0, non_agonist: 0, inconclusive: 0, untested: 0 };
     sim?.acts.forEach((x) => c[x.state]++);
     return c;
   }, [sim]);
@@ -112,7 +114,8 @@ export function ReceptorExplorer({ gene }: { gene?: string }) {
               <>
                 <GridLegend />
                 <p className="tiny muted" style={{ marginTop: 6 }}>
-                  {counts.agonist} respond · {counts.non_agonist} tested, no response · {counts.inconclusive} results disagree · {counts.untested} not tested
+                  {counts.agonist} respond · {counts.antagonist > 0 && <>{counts.antagonist} antagonised · </>}
+                  {counts.non_agonist} tested, no response · {counts.inconclusive} results disagree · {counts.untested} not tested
                 </p>
               </>
             ) : (
@@ -133,7 +136,13 @@ function ReceptorHint() {
       <p className="small muted">Click a cell, or try one of these:</p>
       <ul className="small">
         <li>
-          <a href="#/receptors/OR51E2">OR51E2</a> — experimental structure with propionate (PDB 8F76)
+          <a href="#/receptors/OR51E2">OR51E2</a> — native human cryo-EM structure with propionate (PDB 8F76)
+        </li>
+        <li>
+          <a href="#/receptors/OR6A2">OR6A2</a> — reversible covalent Schiff-base aldehyde structure with octanal &amp; mini-Gαolf (PDB 9LE0, 2026)
+        </li>
+        <li>
+          <a href="#/receptors/OR1D2">OR1D2</a> — activated by bourgeonal, competitively antagonised by undecanal
         </li>
         <li>
           <a href="#/receptors/OR7D4">OR7D4</a> — androstenone; genotype changes perception
@@ -236,6 +245,14 @@ function ReceptorCard({ gene }: { gene: string }) {
               </ul>
             ) : null}
             {pair.log_ec50_gt !== undefined && <p>EC50 above {formatConc(10 ** pair.log_ec50_gt)} (highest concentration tested).</p>}
+            {pair.log_ic50 !== undefined && <p>Competitive antagonist IC50 ≈ {formatConc(10 ** pair.log_ic50)}.</p>}
+            {pair.hill_n !== undefined && (
+              <p className="tiny muted">
+                Continuous Hill fit (Mainland 2015 DR.tsv): slope n = {pair.hill_n.toFixed(2)}, relative efficacy e ={" "}
+                {(pair.efficacy ?? 1).toFixed(2)}.
+              </p>
+            )}
+            {pair.curation && <p className="tiny muted">{pair.curation}</p>}
             {pair.min_resp_um !== undefined && pair.log_ec50 === undefined && <p>Lowest concentration with a response: {formatConc(pair.min_resp_um * 1e-6)}.</p>}
             <p className="tiny muted">
               {pair.n_experiments} experiment{pair.n_experiments === 1 ? "" : "s"} ({pair.n_positive} positive) · {pair.assays.join("; ")} · <CiteList dois={pair.dois} max={4} />
@@ -315,8 +332,8 @@ function ReceptorCard({ gene }: { gene: string }) {
               spec={{
                 kind: "pdb",
                 url: `${new URL(import.meta.env.BASE_URL, window.location.href).href}structures/${pdb.pdb}.cif`,
-                receptorChain: "A",
-                otherChains: ["B", "C", "D", "E"],
+                receptorChain: pdb.receptor_chain ?? "A",
+                otherChains: pdb.other_chains ?? ["B", "C", "D", "E"],
                 ligandComp: pdb.ligand_id ?? "",
                 contacts: pdb.contacts ?? [],
               }}
@@ -325,7 +342,7 @@ function ReceptorCard({ gene }: { gene: string }) {
             />
             <p className="tiny muted" style={{ marginTop: 6 }}>
               Experimental structure <a href={`https://www.rcsb.org/structure/${pdb.pdb}`} target="_blank" rel="noreferrer">{pdb.pdb}</a>, {pdb.method}{" "}
-              {pdb.resolution} Å, with {pdb.ligand} in the pocket and the G protein (grey). <Cite doi={pdb.doi} />
+              {pdb.resolution} Å, with {pdb.ligand} in the pocket and the G protein (grey). {pdb.note} <Cite doi={pdb.doi} />
             </p>
             {pdb.contacts && (
               <table className="data">
@@ -366,7 +383,7 @@ function ReceptorCard({ gene }: { gene: string }) {
         {!r.structure && <p className="small muted">No structure available for this name.</p>}
         {consensus.length > 0 && (
           <p className="tiny muted">
-            Related experimental structures of engineered consensus receptors (not human genes):{" "}
+            Related experimental structures (homologue / engineered consensus ORs):{" "}
             {consensus.map((s, i) => (
               <span key={s.pdb}>
                 {i > 0 && ", "}
@@ -377,7 +394,7 @@ function ReceptorCard({ gene }: { gene: string }) {
                 {s.ligand ? ` + ${s.ligand}` : ""})
               </span>
             ))}
-            . <Cite doi={consensus[0].doi} />
+            . <CiteList dois={[...new Set(consensus.map((s) => s.doi))]} max={4} />
           </p>
         )}
       </div>

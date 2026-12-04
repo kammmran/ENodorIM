@@ -1,12 +1,16 @@
 // Receptor activation from measured receptor–odorant data.
 //
-// With an EC50:          a = Cⁿ / (EC50ⁿ + Cⁿ), n = 1 (M2OR gives no Hill coefficients).
+// With an EC50:          a = e · Cⁿ / (EC50ⁿ + Cⁿ), where n = 1 and e = 1 unless
+//                        continuous multi-point dose-response data (Mainland et al.
+//                        2015 DR.tsv) provide a fitted Hill slope n and relative
+//                        maximal efficacy e ∈ (0, 1].
+// Competitive antagonist: a = 0 alone (carries IC50 into mixture competition).
 // Screening-only agonist: a fixed qualitative level, switched on at and above
-//                         the lowest concentration where a response was seen.
+//                        the lowest concentration where a response was seen.
 // EC50 above the tested range ("> x"): a lower qualitative level above x.
 //
-// All concentrations are assay concentrations in buffer (mol/L), not
-// concentrations in air or nasal mucus.
+// Concentrations are liquid-phase assay/mucus concentrations (mol/L); see
+// sorption.ts for gas-phase air-to-mucus partitioning.
 
 import type { PairRecord } from "../data/types";
 
@@ -22,21 +26,40 @@ export interface PairActivation {
   kind: ActivationKind;
   /** EC50 in mol/L, when measured. */
   ec50?: number;
+  /** Hill cooperativity coefficient when fitted from raw dose–response curves. */
+  hillN?: number;
+  /** Relative maximal efficacy (0–1) when measured or computed in a mixture. */
+  efficacy?: number;
+  /** Inhibitory IC50 in mol/L for competitive antagonists. */
+  ic50?: number;
   /** Concentration (mol/L) from which a qualitative response is shown. */
   threshold?: number;
 }
 
-export function hill(conc: number, ec50: number, n = 1): number {
-  if (!(conc > 0) || !(ec50 > 0)) return 0;
-  const cn = Math.pow(conc, n);
-  return cn / (Math.pow(ec50, n) + cn);
+export function hill(conc: number, ec50: number, n = 1, efficacy = 1): number {
+  if (!(conc > 0) || !(ec50 > 0) || !(efficacy > 0)) return 0;
+  const ratio = Math.pow(conc / ec50, n);
+  if (!Number.isFinite(ratio)) return efficacy;
+  return efficacy * (ratio / (1 + ratio));
 }
 
 export function pairActivation(pair: PairRecord, conc: number): PairActivation {
+  if (pair.status === "antagonist") {
+    const ic50 = pair.log_ic50 !== undefined && pair.log_ic50 !== null ? Math.pow(10, pair.log_ic50) : undefined;
+    return { a: 0, kind: "none", ic50, efficacy: 0 };
+  }
   if (pair.status !== "agonist") return { a: 0, kind: "none" };
   if (pair.log_ec50 !== undefined && pair.log_ec50 !== null) {
     const ec50 = Math.pow(10, pair.log_ec50);
-    return { a: hill(conc, ec50), kind: "quantitative", ec50 };
+    const n = pair.hill_n ?? 1;
+    const eff = pair.efficacy ?? 1;
+    return {
+      a: hill(conc, ec50, n, eff),
+      kind: "quantitative",
+      ec50,
+      hillN: pair.hill_n,
+      efficacy: pair.efficacy,
+    };
   }
   if (pair.log_ec50_gt !== undefined && pair.log_ec50_gt !== null) {
     const threshold = Math.pow(10, pair.log_ec50_gt);

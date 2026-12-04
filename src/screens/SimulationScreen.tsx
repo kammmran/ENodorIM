@@ -1,5 +1,5 @@
 import { useStore } from "../state/store";
-import { ConcentrationSlider, OdorantSelect, PersonSelector } from "../ui/Controls";
+import { ConcentrationSlider, OdorantSelect, PersonSelector, SniffControls } from "../ui/Controls";
 import { Scrubber, SidePanel, StageRail, StageView, usePlayback, useSimulation, useTimelineKeys } from "./simulationParts";
 
 export function SimulationScreen() {
@@ -36,7 +36,13 @@ export function SimulationScreen() {
       <aside className="side" aria-label="Receptor activation and live plots">
         <div className="panel">
           <OdorantSelect value={odorantId} onChange={setOdorant} id="sim-odorant" />
-          <ConcentrationSlider />
+          <ConcentrationSlider odorantId={odorantId} />
+          <details className="more">
+            <summary>Airflow &amp; sniff dynamics</summary>
+            <div className="body" style={{ color: "var(--ink)" }}>
+              <SniffControls />
+            </div>
+          </details>
           <details className="more">
             <summary>Who is smelling?</summary>
             <div className="body" style={{ color: "var(--ink)" }}>

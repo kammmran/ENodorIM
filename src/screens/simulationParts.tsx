@@ -32,9 +32,19 @@ import { Molecule } from "../ui/Molecule";
 export function useSimulation(odorantId: string, logConc: number, profile: PersonProfile): SimulationResult | null {
   const data = useData();
   const stimulus = useStimulus(odorantId);
+  const odorant = useOdorant(odorantId);
+  const sniffRegime = useStore((s) => s.sniffRegime);
+  const waveform = useStore((s) => s.waveform);
   return useMemo(
-    () => (stimulus ? simulate(stimulus, data.order, 10 ** logConc, profile, data.genotypeCases) : null),
-    [data, stimulus, logConc, profile],
+    () =>
+      stimulus
+        ? simulate(stimulus, data.order, 10 ** logConc, profile, data.genotypeCases, {
+            physics: odorant?.physics ?? null,
+            sniffRegime,
+            waveform,
+          })
+        : null,
+    [data, stimulus, odorant, logConc, profile, sniffRegime, waveform],
   );
 }
 
@@ -396,7 +406,17 @@ export function SidePanel({ sim, odorantId, profile }: { sim: SimulationResult; 
         </div>
         {lead ? (
           <div className="plots">
-            <LinePlot t={lead.trace.t} series={[{ label: "cAMP", values: lead.trace.camp, color: pal.series1 }]} cursor={tau} tMax={1600} stim={stimSpan} title="cAMP (rel.)" />
+            <LinePlot
+              t={lead.trace.t}
+              series={[
+                { label: "cAMP", values: lead.trace.camp, color: pal.series1 },
+                { label: "CaMKII", values: lead.trace.camk, color: pal.ink2 },
+              ]}
+              cursor={tau}
+              tMax={1600}
+              stim={stimSpan}
+              title="cAMP & CaMKII feedback"
+            />
             <LinePlot t={lead.trace.t} series={[{ label: "Ca²⁺", values: lead.trace.ca, color: pal.series2 }]} cursor={tau} tMax={1600} stim={stimSpan} title="Ca²⁺ in the cilium (rel.)" />
             <LinePlot
               t={lead.trace.t}
@@ -410,9 +430,21 @@ export function SidePanel({ sim, odorantId, profile }: { sim: SimulationResult; 
               title="Inward current (rel.)"
               yMax={PARAMS.gCl + 1}
             />
-            <LinePlot t={lead.trace.t} series={[{ label: "Vm", values: lead.trace.vm, color: pal.ink }]} cursor={tau} tMax={1600} stim={stimSpan} title="Depolarisation (rel.)" yMax={1} />
+            <LinePlot
+              t={lead.trace.t}
+              series={[{ label: "Vm", values: lead.trace.vm, color: pal.ink }]}
+              cursor={tau}
+              tMax={1600}
+              stim={stimSpan}
+              title="Membrane potential"
+              yMax={1}
+              format={(v) => `${Math.round(PARAMS.vRestMv + (PARAMS.vRevMv - PARAMS.vRestMv) * v)} mV`}
+            />
             <SpikeRaster rows={[{ label: lead.receptor, spikes: lead.trace.spikes }]} cursor={tau} tMax={1600} stim={stimSpan} />
-            <p className="tiny muted">Shaded: odorant present. Clock runs during the Neuron stages ({Math.round(tau)} ms).</p>
+            <p className="tiny muted">
+              Shaded: odorant present ({lead.trace.waveform === "sniff" ? "2.5 Hz sniff pulses" : "sustained step"}, RK4 ODE). Clock:{" "}
+              {Math.round(tau)} ms.
+            </p>
           </div>
         ) : (
           <p className="small muted">No receptor responds at this concentration. Raise the concentration to recruit receptors.</p>

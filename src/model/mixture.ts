@@ -1,22 +1,27 @@
-// Phase 3: mixtures of two or more odorants.
+// Phase 3: mixtures of two or more odorants — competitive binding, partial
+// agonism and receptor antagonism (Singh et al., PNAS 2019,
+// doi:10.1073/pnas.1813230116; Reddy et al., eLife 2018, doi:10.7554/eLife.34958).
 //
-// Components compete for the same binding site on a receptor. For agonists of
-// equal efficacy at concentrations C_i with potencies EC50_i, the standard
-// competitive model gives
+// Components compete for the orthosteric binding site on each receptor. For
+// ligands at concentrations C_i = f_i · C with binding potencies K_i (EC50_i
+// for agonists, IC50_i for competitive antagonists) and intrinsic efficacies
+// e_i ∈ [0, 1] (e_i = 1 for a full agonist, 0 < e_i < 1 for a partial agonist,
+// e_i = 0 for a competitive antagonist), receptor activation is
 //
-//     a = Σ(C_i / EC50_i) / (1 + Σ(C_i / EC50_i))
+//     a(C) = Σ(e_i · C_i / K_i) / (1 + Σ(C_j / K_j))
 //
-// With C_i = f_i · C (fractions of one total concentration) this rearranges to
+// Factoring C_i = f_i · C gives an exact effective Hill curve:
 //
-//     a = C / (EC50_mix + C),   EC50_mix = 1 / Σ(f_i / EC50_i)
+//     a(C) = e_mix · C / (EC50_mix + C)
+//     EC50_mix = 1 / Σ(f_j / K_j),   e_mix = Σ(e_i · f_i / K_i) / Σ(f_j / K_j)
 //
-// — an ordinary Hill curve with an effective EC50. So a mixture is expressible
-// as one synthetic pair per receptor, and the existing simulation runs on it
-// unchanged.
-//
-// What this does NOT model: antagonism and the suppression real mixtures show,
-// where one component lowers the response to another. The model can only ever
-// make a receptor respond *more* as components are added. The interface says so.
+// Special cases:
+//  - Equal-efficacy full agonists (all e_i = 1): e_mix = 1 and EC50_mix is the
+//    harmonic mean 1 / Σ(f_i / EC50_i).
+//  - Competitive antagonism (e.g. undecanal with e = 0 competing against
+//    bourgeonal on OR1D2) or partial-agonist overshadowing (e_2 < e_1):
+//    e_mix < 1, genuinely suppressing the receptor's response below what the
+//    agonist component(s) would produce alone!
 
 import type { PairRecord } from "../data/types";
 
@@ -31,22 +36,40 @@ export interface MixtureComponent {
 
 export interface ReceptorContribution {
   component: string;
+  role: "agonist" | "antagonist";
   fraction: number;
-  /** EC50 (mol/L) of this component at this receptor, when measured. */
+  /** EC50 or IC50 (mol/L) of this component at this receptor, when measured. */
   ec50: number | null;
-  /** Share of the mixture's potency at this receptor that this component supplies. */
+  /** Intrinsic efficacy e_i ∈ [0, 1] (0 for competitive antagonists). */
+  efficacy: number;
+  /** Share of the mixture's activating drive supplied by this component (sums to 1 over agonists). */
   share: number;
+  /** Share of bound receptor occupancy held by this component (sums to 1 over all binders incl. antagonists). */
+  occupancyShare: number;
   qualitative: boolean;
 }
 
 export interface MixtureReceptor {
   receptor: string;
-  /** Effective EC50 (mol/L) of the mixture at this receptor. */
+  /** Effective EC50 (mol/L) of the mixture at this receptor, 1 / Σ(f_j / K_j). */
   ec50: number | null;
+  /** Effective maximal efficacy e_mix ∈ (0, 1] of the mixture at this receptor. */
+  efficacy: number;
+  /** Effective EC50 (mol/L) of the agonist components alone (excluding antagonists), for suppression calculation. */
+  uninhibitedEc50: number | null;
+  /** Effective efficacy of the highest-efficacy agonist present at this receptor. */
+  maxSingleEfficacy: number;
+  /** True when at least one competitive antagonist binds this receptor in the mixture. */
+  antagonised: boolean;
+  /** True when antagonism or a lower-efficacy partial agonist reduces e_mix by > 5% below maxSingleEfficacy. */
+  suppressed: boolean;
   /** True when any contributing component was known only from screening. */
   qualitative: boolean;
+  /** Agonist contributors sorted by activating drive share (descending). */
   contributions: ReceptorContribution[];
-  /** The most potent single component's EC50, for comparison with the mixture. */
+  /** Competitive antagonist contributors at this receptor, if any. */
+  antagonists: ReceptorContribution[];
+  /** The most potent single agonist component's EC50, for comparison with the mixture. */
   bestSingleEc50: number | null;
 }
 
@@ -57,12 +80,36 @@ export interface MixtureReceptor {
  */
 export const QUALITATIVE_EC50 = 1e-3;
 
-function componentEc50(pair: PairRecord): { ec50: number; qualitative: boolean } | null {
+interface BinderParams {
+  role: "agonist" | "antagonist";
+  k: number; // EC50 or IC50 in mol/L
+  efficacy: number; // 0–1
+  qualitative: boolean;
+}
+
+function componentBinder(pair: PairRecord): BinderParams | null {
+  if (pair.status === "antagonist") {
+    const k =
+      pair.log_ic50 !== undefined && pair.log_ic50 !== null
+        ? 10 ** pair.log_ic50
+        : pair.min_resp_um !== undefined && pair.min_resp_um !== null
+          ? pair.min_resp_um * 1e-6
+          : QUALITATIVE_EC50;
+    const qualitative = pair.log_ic50 === undefined || pair.log_ic50 === null;
+    return { role: "antagonist", k, efficacy: 0, qualitative };
+  }
   if (pair.status !== "agonist") return null;
-  if (pair.log_ec50 !== undefined && pair.log_ec50 !== null) return { ec50: 10 ** pair.log_ec50, qualitative: false };
-  if (pair.log_ec50_gt !== undefined && pair.log_ec50_gt !== null) return { ec50: 10 ** pair.log_ec50_gt, qualitative: true };
-  if (pair.min_resp_um !== undefined && pair.min_resp_um !== null) return { ec50: pair.min_resp_um * 1e-6, qualitative: true };
-  return { ec50: QUALITATIVE_EC50, qualitative: true };
+  const eff = pair.efficacy ?? 1;
+  if (pair.log_ec50 !== undefined && pair.log_ec50 !== null) {
+    return { role: "agonist", k: 10 ** pair.log_ec50, efficacy: eff, qualitative: false };
+  }
+  if (pair.log_ec50_gt !== undefined && pair.log_ec50_gt !== null) {
+    return { role: "agonist", k: 10 ** pair.log_ec50_gt, efficacy: eff, qualitative: true };
+  }
+  if (pair.min_resp_um !== undefined && pair.min_resp_um !== null) {
+    return { role: "agonist", k: pair.min_resp_um * 1e-6, efficacy: eff, qualitative: true };
+  }
+  return { role: "agonist", k: QUALITATIVE_EC50, efficacy: eff, qualitative: true };
 }
 
 export function normaliseFractions(components: MixtureComponent[]): MixtureComponent[] {
@@ -71,48 +118,115 @@ export function normaliseFractions(components: MixtureComponent[]): MixtureCompo
   return components.map((c) => ({ ...c, fraction: Math.max(0, c.fraction) / total }));
 }
 
-/** Effective potency of the mixture at every receptor any component activates. */
+/**
+ * Effective potency, efficacy, contributions and antagonism/suppression of the
+ * mixture at every receptor any agonist component activates.
+ */
 export function combineReceptors(components: MixtureComponent[]): MixtureReceptor[] {
   const parts = normaliseFractions(components);
-  const acc = new Map<string, { sum: number; qual: boolean; contribs: ReceptorContribution[]; best: number | null }>();
+  const acc = new Map<
+    string,
+    {
+      bindSum: number;
+      agBindSum: number;
+      actSum: number;
+      qual: boolean;
+      contribs: ReceptorContribution[];
+      antags: ReceptorContribution[];
+      best: number | null;
+      maxEff: number;
+    }
+  >();
+
   for (const { stimulus, fraction } of parts) {
     if (fraction <= 0) continue;
     for (const [receptor, response] of stimulus.responses) {
-      const e = componentEc50(response.pair);
-      if (!e) continue;
+      const b = componentBinder(response.pair);
+      if (!b) continue;
       let a = acc.get(receptor);
       if (!a) {
-        a = { sum: 0, qual: false, contribs: [], best: null };
+        a = { bindSum: 0, agBindSum: 0, actSum: 0, qual: false, contribs: [], antags: [], best: null, maxEff: 0 };
         acc.set(receptor, a);
       }
-      const term = fraction / e.ec50;
-      a.sum += term;
-      a.qual ||= e.qualitative;
-      a.best = a.best === null ? e.ec50 : Math.min(a.best, e.ec50);
-      a.contribs.push({
-        component: stimulus.label,
-        fraction,
-        ec50: e.qualitative ? null : e.ec50,
-        share: term, // normalised below, once the total is known
-        qualitative: e.qualitative,
-      });
+      const occTerm = fraction / b.k;
+      const actTerm = b.efficacy * occTerm;
+      a.bindSum += occTerm;
+      a.qual ||= b.qualitative;
+      if (b.role === "agonist") {
+        a.agBindSum += occTerm;
+        a.actSum += actTerm;
+        a.best = a.best === null ? b.k : Math.min(a.best, b.k);
+        a.maxEff = Math.max(a.maxEff, b.efficacy);
+        a.contribs.push({
+          component: stimulus.label,
+          role: "agonist",
+          fraction,
+          ec50: b.qualitative ? null : b.k,
+          efficacy: b.efficacy,
+          share: actTerm, // normalised below
+          occupancyShare: occTerm, // normalised below
+          qualitative: b.qualitative,
+        });
+      } else {
+        a.antags.push({
+          component: stimulus.label,
+          role: "antagonist",
+          fraction,
+          ec50: b.qualitative ? null : b.k,
+          efficacy: 0,
+          share: 0,
+          occupancyShare: occTerm, // normalised below
+          qualitative: b.qualitative,
+        });
+      }
     }
   }
+
   const out: MixtureReceptor[] = [];
   for (const [receptor, a] of acc) {
-    if (a.sum <= 0) continue;
-    for (const c of a.contribs) c.share = c.share / a.sum;
+    // Only emit receptors where at least one agonist supplies positive activation drive.
+    if (a.actSum <= 0 || a.bindSum <= 0) continue;
+    for (const c of a.contribs) {
+      c.share = c.share / a.actSum;
+      c.occupancyShare = c.occupancyShare / a.bindSum;
+    }
+    for (const ant of a.antags) {
+      ant.occupancyShare = ant.occupancyShare / a.bindSum;
+    }
     a.contribs.sort((p, q) => q.share - p.share);
+    a.antags.sort((p, q) => q.occupancyShare - p.occupancyShare);
+    const effMix = Math.min(1, a.actSum / a.bindSum);
+    const antagonised = a.antags.length > 0;
+    const suppressed = antagonised || (a.contribs.length > 1 && effMix < a.maxEff - 0.05);
     out.push({
       receptor,
-      ec50: 1 / a.sum,
+      ec50: 1 / a.bindSum,
+      efficacy: effMix,
+      uninhibitedEc50: a.agBindSum > 0 ? 1 / a.agBindSum : null,
+      maxSingleEfficacy: a.maxEff,
+      antagonised,
+      suppressed,
       qualitative: a.qual,
       contributions: a.contribs,
+      antagonists: a.antags,
       bestSingleEc50: a.best,
     });
   }
   out.sort((p, q) => (p.ec50 ?? Infinity) - (q.ec50 ?? Infinity) || p.receptor.localeCompare(q.receptor));
   return out;
+}
+
+/**
+ * Fractional reduction (0–1) of a receptor's response at total concentration `conc`
+ * caused by competitive antagonists (comparing actual mixture response to the
+ * agonist components at the same partial concentrations without antagonists).
+ */
+export function antagonistSuppression(r: MixtureReceptor, conc: number): number {
+  if (!r.antagonised || r.ec50 === null || r.uninhibitedEc50 === null || !(conc > 0)) return 0;
+  const agEff = r.contributions.reduce((s, c) => s + c.share * c.efficacy, 0) || 1;
+  const uninhibited = agEff * (conc / (r.uninhibitedEc50 + conc));
+  const actual = r.efficacy * (conc / (r.ec50 + conc));
+  return uninhibited > 0 ? Math.max(0, Math.min(1, 1 - actual / uninhibited)) : 0;
 }
 
 export const MIXTURE_ID = "__mixture__";
@@ -129,10 +243,11 @@ export function mixtureStimulus(components: MixtureComponent[], label = "Mixture
       quality: r.qualitative ? "primaryScreening" : "ec50",
       provenance,
       n_positive: r.contributions.length,
-      n_experiments: r.contributions.length,
+      n_experiments: r.contributions.length + r.antagonists.length,
       dois: [],
       assays: [],
       log_ec50: r.ec50 !== null ? Math.log10(r.ec50) : undefined,
+      efficacy: r.efficacy < 0.9999 ? Number(r.efficacy.toFixed(4)) : undefined,
     };
     responses.set(r.receptor, {
       receptor: r.receptor,
@@ -206,18 +321,18 @@ export function blendDescriptors(components: MixtureComponent[], weights: Map<st
   return out.slice(0, 12);
 }
 
-/** Total receptor drive each component would produce on its own, for weighting. */
+/** Total receptor drive each component supplies inside the competitive mixture, for weighting. */
 export function componentDrive(components: MixtureComponent[], conc: number): Map<string, number> {
   const out = new Map<string, number>();
-  for (const { stimulus, fraction } of normaliseFractions(components)) {
-    let drive = 0;
-    for (const [, response] of stimulus.responses) {
-      const e = componentEc50(response.pair);
-      if (!e) continue;
-      const c = fraction * conc;
-      drive += c / (e.ec50 + c);
+  for (const c of components) out.set(c.stimulus.id, 0);
+  const byLabel = new Map(components.map((c) => [c.stimulus.label, c.stimulus.id]));
+  for (const r of combineReceptors(components)) {
+    if (r.ec50 === null) continue;
+    const act = r.efficacy * (conc / (r.ec50 + conc));
+    for (const contrib of r.contributions) {
+      const id = byLabel.get(contrib.component);
+      if (id) out.set(id, (out.get(id) ?? 0) + act * contrib.share);
     }
-    out.set(stimulus.id, drive);
   }
   return out;
 }

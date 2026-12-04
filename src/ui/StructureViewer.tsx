@@ -82,17 +82,21 @@ function mvs(spec: StructureSpec, raw: { receptor: string; other: string; ligand
   });
   const structureChildren: unknown[] = [];
   if (spec.kind === "pdb") {
-    // Label only the closest polar contacts; the full list is in the table beside the viewer.
-    // Labels have no size control in MolViewSpec and are drawn large, so only the
-    // two closest polar contacts are labelled; the rest are in the table beside the viewer.
-    const labelled = spec.contacts.filter((c) => c.chain === spec.receptorChain && c.kind !== "packing").slice(0, 2);
-    const sidechains = spec.contacts.filter((c) => c.chain === spec.receptorChain).slice(0, 6);
+    // Label only the closest polar/covalent contacts; the full list is in the table beside the viewer.
+    // `spec.contacts` already contains only receptor-chain contacts (with `c.chain` = auth_asym_id),
+    // whereas `spec.receptorChain` is `label_asym_id` (which differs in e.g. 9LE0: auth R vs label E).
+    const labelled = spec.contacts.filter((c) => c.kind !== "packing").slice(0, 2);
+    const sidechains = spec.contacts.slice(0, 6);
     structureChildren.push(
-      {
-        kind: "component",
-        params: { selector: spec.otherChains.map((c) => ({ label_asym_id: c })) },
-        children: [rep("cartoon", colors.other)],
-      },
+      ...(spec.otherChains.length
+        ? [
+            {
+              kind: "component",
+              params: { selector: spec.otherChains.map((c) => ({ label_asym_id: c })) },
+              children: [rep("cartoon", colors.other)],
+            },
+          ]
+        : []),
       { kind: "component", params: { selector: { label_asym_id: spec.receptorChain } }, children: [rep("cartoon", colors.receptor)] },
       ...sidechains.map((c) => ({
         kind: "component",
@@ -104,16 +108,19 @@ function mvs(spec: StructureSpec, raw: { receptor: string; other: string; ligand
             : []),
         ],
       })),
-      {
-        kind: "component",
-        params: { selector: { label_comp_id: spec.ligandComp } },
-        children: [
-          rep("ball_and_stick", colors.ligand),
-          // Pull the camera back so the pocket is seen inside the receptor, not filling the frame.
-          // An explicit radius keeps the whole receptor in frame around the pocket.
-          { kind: "focus", params: { radius: 13, direction: [0, -0.25, -1], up: [0, 1, 0] } },
-        ],
-      },
+      ...(spec.ligandComp
+        ? [
+            {
+              kind: "component",
+              params: { selector: { label_comp_id: spec.ligandComp } },
+              children: [
+                rep("ball_and_stick", colors.ligand),
+                // Pull the camera back so the pocket is seen inside the receptor, not filling the frame.
+                { kind: "focus", params: { radius: 13, direction: [0, -0.25, -1], up: [0, 1, 0] } },
+              ],
+            },
+          ]
+        : []),
     );
   } else {
     structureChildren.push({ kind: "component", params: { selector: "polymer" }, children: [rep("cartoon", colors.receptor)] });
