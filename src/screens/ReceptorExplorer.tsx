@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { useData } from "../data/load";
 import type { Receptor } from "../data/types";
-import { formatConc, pairActivation } from "../model/activation";
+import { formatConc, pairActivation, type ReceptorContext } from "../model/activation";
 import { EVIDENCE_LABEL, QUALITY_LABEL, STATE_LABEL, dataState, evidenceTier } from "../model/evidence";
 import { go } from "../state/router";
 import { useStore } from "../state/store";
@@ -28,6 +28,10 @@ export function ReceptorExplorer({ gene }: { gene?: string }) {
   const setOdorant = useStore((s) => s.setOdorant);
   const logConc = useStore((s) => s.logConc);
   const profile = useStore((s) => s.profile);
+  const receptorContext = useStore((s) => s.receptorContext);
+  const imputeUntested = useStore((s) => s.imputeUntested);
+  const setReceptorContext = useStore((s) => s.setReceptorContext);
+  const setImputeUntested = useStore((s) => s.setImputeUntested);
   const [mode, setMode] = useState<"odorant" | "coverage">("odorant");
   const [query, setQuery] = useState("");
   const sim = useSimulation(odorantId, logConc, profile);
@@ -68,6 +72,34 @@ export function ReceptorExplorer({ gene }: { gene?: string }) {
             />
           </div>
           {mode === "odorant" && <OdorantSelect value={odorantId} onChange={setOdorant} id="rx-odorant" />}
+          {mode === "odorant" && (
+            <div className="field">
+              <span className="label">Sensitivity</span>
+              <Seg<ReceptorContext>
+                label="Receptor sensitivity mode"
+                value={receptorContext}
+                options={[
+                  { value: "in_vivo", label: "In-vivo cilia" },
+                  { value: "in_vitro", label: "Cell assay" },
+                ]}
+                onChange={setReceptorContext}
+              />
+            </div>
+          )}
+          {mode === "odorant" && (
+            <div className="field">
+              <span className="label">Untested ORs</span>
+              <Seg<"blank" | "impute">
+                label="Untested OR handling"
+                value={imputeUntested ? "impute" : "blank"}
+                options={[
+                  { value: "blank", label: "Measured only" },
+                  { value: "impute", label: "+ Predict (ML)" },
+                ]}
+                onChange={(v) => setImputeUntested(v === "impute")}
+              />
+            </div>
+          )}
           <div className="field">
             <label htmlFor="rx-search">Find a receptor</label>
             <input

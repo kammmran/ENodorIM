@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import type { ReceptorContext } from "../model/activation";
 import { DEFAULT_PROFILE, type PersonProfile } from "../model/modifiers";
 import type { SniffRegime } from "../model/sorption";
 import { TOTAL_DURATION } from "../model/timeline";
@@ -24,6 +25,8 @@ interface UIState {
   logConc: number; // log10 of assay/mucus concentration (mol/L)
   sniffRegime: SniffRegime;
   waveform: StimulusWaveform;
+  receptorContext: ReceptorContext;
+  imputeUntested: boolean;
   profile: PersonProfile;
   time: number; // presentation seconds
   playing: boolean;
@@ -39,6 +42,8 @@ interface UIState {
   setLogConc: (v: number) => void;
   setSniffRegime: (r: SniffRegime) => void;
   setWaveform: (w: StimulusWaveform) => void;
+  setReceptorContext: (c: ReceptorContext) => void;
+  setImputeUntested: (v: boolean) => void;
   setProfile: (p: Partial<PersonProfile>) => void;
   setGenotype: (caseId: string, genotype: string) => void;
   setTime: (t: number) => void;
@@ -67,6 +72,8 @@ export const useStore = create<UIState>((set) => ({
   logConc: -4,
   sniffRegime: "rest",
   waveform: "step",
+  receptorContext: "in_vivo",
+  imputeUntested: false,
   profile: DEFAULT_PROFILE,
   time: 0,
   playing: false,
@@ -83,6 +90,8 @@ export const useStore = create<UIState>((set) => ({
   setLogConc: (v) => set({ logConc: v }),
   setSniffRegime: (sniffRegime) => set({ sniffRegime }),
   setWaveform: (waveform) => set({ waveform }),
+  setReceptorContext: (receptorContext) => set({ receptorContext }),
+  setImputeUntested: (imputeUntested) => set({ imputeUntested }),
   setProfile: (p) => set((s) => ({ profile: { ...s.profile, ...p } })),
   setGenotype: (caseId, genotype) =>
     set((s) => ({ profile: { ...s.profile, genotypes: { ...s.profile.genotypes, [caseId]: genotype } } })),

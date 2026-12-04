@@ -3,6 +3,7 @@
 // Pure function of its inputs; the interface only animates the result along the timeline.
 
 import type { GenotypeCase, OdorantPhysics } from "../data/types";
+import type { ReceptorContext } from "./activation";
 import { bulbLayout, lateralInhibition, populationSparseness, topShare, type GlomerulusPos } from "./bulb";
 import { appraisalFactor, corticalFactor, detectionThresholdFactor, type PersonProfile } from "./modifiers";
 import { airFromMucusMolar, type SniffRegime, type SorptionState } from "./sorption";
@@ -21,6 +22,7 @@ export interface SimulationOptions {
   physics?: OdorantPhysics | null;
   sniffRegime?: SniffRegime;
   waveform?: StimulusWaveform;
+  receptorContext?: ReceptorContext;
 }
 
 export interface ReceptorRasterRow {
@@ -94,7 +96,7 @@ export function simulate(
 ): SimulationResult {
   const waveform = opts.waveform ?? "step";
   const sorption = airFromMucusMolar(conc, opts.physics, opts.sniffRegime ?? "rest");
-  const acts = activationVector(stim, order, conc, profile, cases);
+  const acts = activationVector(stim, order, conc, profile, cases, opts.receptorContext ?? "in_vitro");
   const active = acts.filter((x) => x.a > 0).sort((p, q) => q.a - p.a || p.receptor.localeCompare(q.receptor));
   const antagonists = acts.filter((x) => x.state === "antagonist");
   const rates = acts.map((x) => (x.a > 0 ? osnResponse(x.a, waveform, x.receptor).rate : 0));

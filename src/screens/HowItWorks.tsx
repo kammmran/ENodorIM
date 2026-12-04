@@ -173,29 +173,35 @@ export function HowItWorks() {
         <h2 id="simulation">The simulation</h2>
 
         <h3 id="sorption">
-          Nasal airflow and mucus sorption <Prov kind="measured" /> <Prov kind="schematic" />
+          Nasal airflow, OBP2A solubilisation &amp; mucosal clearance <Prov kind="measured" /> <Prov kind="schematic" />
         </h3>
         <p>
-          Inhaled volatile molecules partition from air into nasal mucus according to{" "}
-          <span className="mono">K_am = C_air / C_mucus = 10^(log K_am)</span> (<Cite doi="10.1523/jneurosci.3736-13.2014" />;{" "}
-          <Cite doi="10.1007/s10822-014-9747-x" />). Highly water/mucus-soluble odorants (<span className="mono">log K_am ≤ −3.5</span>)
-          partially sorb onto upstream respiratory turbinates at rest (150 mL/s), whereas active sniffing (480 mL/s) increases
-          fraction delivered to the dorsal olfactory cleft. Implied gas-phase ppmv is compared against vapor saturation (
-          <Cite doi="10.1073/pnas.2116576119" />) and measured human odor detection thresholds (<Cite doi="10.1093/chemse/bjr094" />).
+          Inhaled volatile molecules partition from air into olfactory cleft mucus according to{" "}
+          <span className="mono">K_am = C_air / C_mucus = 10^(log K_am)</span> (<Cite doi="10.1523/jneurosci.3736-13.2014" />). Unlike
+          pure water (<Cite doi="10.1007/s10822-014-9747-x" />), human olfactory mucus contains mucin glycoproteins, lipids, and
+          lipocalin <strong>OBP2A</strong> (<Cite doi="10.1021/bi015916c" />; <Cite doi="10.1038/s41598-018-35102-2" />;{" "}
+          <Cite doi="10.1038/s41598-023-27937-1" />), concentrating hydrophobic musks, terpenes, and steroids according to a
+          calibrated two-phase relation (<span className="mono">R² = 0.935</span> across molecules measured in both mucus and water)
+          so micromolar mucosal concentrations are achieved well below gas-phase vapor saturation (<Cite doi="10.1073/pnas.2116576119" />
+          ). Reactive aldehydes, esters, and phenols also undergo partial first-pass clearance by mucosal odorant-metabolising enzymes
+          (ALDH, CES, UGT2A1, CYP; <Cite doi="10.1371/journal.pone.0249029" />; <Cite doi="10.1038/s41598-017-10862-5" />), while
+          vigorous sniffing (480 mL/s vs 150 mL/s) reduces upstream turbinate sorption loss.
         </p>
 
         <h3 id="activation">
-          Receptor activation <Prov kind="measured" />
+          Receptor activation &amp; in-vivo ciliary sensitivity <Prov kind="measured" /> <Prov kind="schematic" />
         </h3>
         <p>
           With a measured EC50: <span className="mono">a = e · Cⁿ / (EC50ⁿ + Cⁿ)</span>, using <span className="mono">n = 1</span>{" "}
           and <span className="mono">e = 1</span> unless continuous multi-point dose–response curves in{" "}
           <span className="mono">mainland_2015/DR.tsv</span> (<Cite doi="10.1038/sdata.2015.2" />) provide a fitted Hill slope{" "}
-          <span className="mono">n</span> and relative maximal efficacy <span className="mono">e ∈ (0, 1]</span>. Competitive
-          antagonists (such as undecanal at OR1D2; <Cite doi="10.1126/science.1080376" />) give zero response alone and carry their
-          IC50 into mixture competition. Where several papers report an EC50 the median is used and all values are listed. Agonists
-          known only from screening switch on at a fixed qualitative level ({QUALITATIVE_LEVEL}) at and above the lowest
-          concentration that gave a response; an EC50 fitted above the tested range gives {CENSORED_LEVEL}.
+          <span className="mono">n</span> and relative maximal efficacy <span className="mono">e ∈ (0, 1]</span>. Because native OSN
+          cilia and glomerular convergence (~5,000–10,000 OSNs/OR) are ~10–30× more sensitive than open-plate heterologous Hana3A/HEK293T
+          assays (<Cite doi="10.1016/j.neuron.2006.10.019" />; <Cite doi="10.7554/elife.80470" />), users can toggle between{" "}
+          <strong>In-vivo cilia (15× gain, smooth screening curves)</strong> and <strong>Raw cell assay</strong> ({QUALITATIVE_LEVEL}{" "}
+          step at screening threshold; {CENSORED_LEVEL} for censored EC50s), and optionally overlay out-of-sample{" "}
+          <Prov kind="predicted" /> ML imputations strictly on untested receptors. Competitive antagonists (undecanal at OR1D2;{" "}
+          <Cite doi="10.1126/science.1080376" />) give zero response alone and carry their IC50 into mixture competition.
         </p>
 
         <h3 id="neuron">

@@ -67,14 +67,64 @@ describe("Stage 0: nasal airflow & air–mucus sorption", () => {
     expect(cleftRetention(-1.5, "sniff")).toBeCloseTo(1, 6);
   });
 
-  it("round-trips air ppm <-> mucus molarity below vapor saturation", () => {
+  it("round-trips air ppm <-> mucus molarity below vapor saturation and solubilizes lipophilic musks via OBP2A/mucus", () => {
     const octanal = odorants.find((o) => o.id === "octanal")!;
+    expect(octanal.physics!.ome_substrate).toBe("aldehyde");
     const fwd = mucusFromAirPpm(0.05, octanal.physics!, "sniff");
     expect(fwd.exceedsVaporSaturation).toBe(false);
+    expect(fwd.omeSurvival).toBeLessThan(1);
     const inv = airFromMucusMolar(fwd.mucusConcM, octanal.physics!, "sniff")!;
     expect(inv.airPpm).toBeCloseTo(0.05, 6);
     expect(inv.odtRatio).not.toBeNull();
     expect(inv.odtRatio!).toBeGreaterThan(1);
+
+    // Muscone (3.2 µM) & androstenone (12 µM): 2-phase OBP2A/mucus lipid solubilization keeps implied air well below 25 °C vapor saturation
+    const muscone = odorants.find((o) => o.id === "muscone")!;
+    const mSorp = airFromMucusMolar(3.2e-6, muscone.physics!, "rest")!;
+    expect(mSorp.obpEnrichment).toBeGreaterThan(1000);
+    expect(mSorp.airPpm).toBeLessThan(0.2);
+    expect(mSorp.exceedsVaporSaturation).toBe(false);
+
+    const andro = odorants.find((o) => o.id === "androstenone")!;
+    const aSorp = airFromMucusMolar(12e-6, andro.physics!, "rest")!;
+    expect(aSorp.exceedsVaporSaturation).toBe(false);
+
+    // Enantiomers (R)- and (S)-carvone share identical achiral bulk air-mucus log K_am from Scott 2014
+    const rCarv = odorants.find((o) => o.id === "r-carvone")!;
+    const sCarv = odorants.find((o) => o.id === "s-carvone")!;
+    expect(rCarv.physics!.log_kam).toBeCloseTo(sCarv.physics!.log_kam, 3);
+  });
+});
+
+describe("In-vivo ciliary gain & out-of-sample ML imputation for untested ORs", () => {
+  it("activates OR5A2, OR5AN1, and screening-agonist OR1A1 smoothly for 3.2 µM muscone in in_vivo cilia mode", () => {
+    const musc = stim("muscone");
+    const vitro = simulate(musc, order, 3.2e-6, DEFAULT_PROFILE, cases, { receptorContext: "in_vitro" });
+    const vivo = simulate(musc, order, 3.2e-6, DEFAULT_PROFILE, cases, { receptorContext: "in_vivo" });
+    const getA = (res: typeof vivo, g: string) => res.acts.find((x) => x.receptor === g)!.a;
+
+    expect(getA(vitro, "OR1A1")).toBe(0); // step cutoff in raw screening mode
+    expect(getA(vivo, "OR1A1")).toBeGreaterThan(0.15); // smooth mass-action response in in-vivo cilia mode
+    expect(getA(vivo, "OR5AN1")).toBeGreaterThan(getA(vitro, "OR5AN1"));
+    expect(getA(vivo, "OR5A2")).toBeGreaterThan(getA(vitro, "OR5A2"));
+  });
+
+  it("imputes only untested ORs with predicted provenance and never overwrites measured M2OR pairs", () => {
+    const od = odorants.find((o) => o.id === "bourgeonal")!;
+    const pr = pairs.find((p) => p.odorant === "bourgeonal")!;
+    const baseStim = stimulusFromData(od, pr, false);
+    const impStim = stimulusFromData(od, pr, true);
+
+    expect(impStim.responses.size).toBeGreaterThan(baseStim.responses.size);
+    for (const [gene, model] of baseStim.responses) {
+      expect(impStim.responses.get(gene)!.provenance).toBe("measured");
+      expect(impStim.responses.get(gene)!.state).toBe(model.state);
+    }
+    for (const [gene, model] of impStim.responses) {
+      if (!baseStim.responses.has(gene)) {
+        expect(model.provenance).toBe("predicted");
+      }
+    }
   });
 });
 

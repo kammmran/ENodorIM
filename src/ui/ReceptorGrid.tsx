@@ -103,6 +103,12 @@ function Cell({ x, y, size, v, pal, maxAgonists }: { x: number; y: number; size:
   const s = size * evidenceScale(act.evidence);
   const o = (size - s) / 2;
   const ramp = v.ramp ?? pal.ramp;
+  if (act.provenance === "predicted") {
+    const r = Math.max(1.8, s / 2);
+    if (act.a <= 0)
+      return <circle cx={x + size / 2} cy={y + size / 2} r={r - 0.5} fill="none" stroke={pal.accent} strokeWidth={1} />;
+    return <circle cx={x + size / 2} cy={y + size / 2} r={r} fill={ramp(act.a)} stroke={pal.accent} strokeWidth={0.8} />;
+  }
   if (act.a <= 0)
     return (
       <rect x={x + o + 0.5} y={y + o + 0.5} width={s - 1} height={s - 1} rx={1.2} fill="none" stroke={ramp(0.55)} strokeWidth={1} />
@@ -232,6 +238,7 @@ function GridTooltip({ receptor, v, left, top }: { receptor: Receptor; v: CellVa
             </div>
           )}
           {v.act.state === "antagonist" && v.act.ic50 && <div>Competitive antagonist · IC50 {formatConc(v.act.ic50)}</div>}
+          {v.act.provenance === "predicted" && <div style={{ color: "var(--accent)" }}>Predicted (ML / Morgan similarity)</div>}
           {v.act.genotype && <div>Genotype {v.act.genotype.genotype}</div>}
           {v.note && <div>{v.note}</div>}
         </>
@@ -260,7 +267,10 @@ export function GridLegend({ compact = false }: { compact?: boolean }) {
   return (
     <div className="legend-row" role="list" aria-label="Legend">
       <span role="listitem">
-        {box(<rect width={sw} height={sw} rx={1.5} fill={pal.ramp(0.8)} />)} Responds
+        {box(<rect width={sw} height={sw} rx={1.5} fill={pal.ramp(0.8)} />)} Measured hit
+      </span>
+      <span role="listitem">
+        {box(<circle cx={sw / 2} cy={sw / 2} r={sw / 2 - 0.5} fill={pal.ramp(0.75)} stroke={pal.accent} strokeWidth={0.9} />)} Predicted (ML)
       </span>
       <span role="listitem">
         {box(<rect x={0.5} y={0.5} width={sw - 1} height={sw - 1} rx={1.5} fill="none" stroke={pal.muted} />)} Tested, no response

@@ -3,7 +3,7 @@ import { DRAWN_ID, predictedOdorant, predictedStimulus } from "./predictService"
 import { MIXTURE_ID, mixtureStimulus, normaliseFractions, type MixtureComponent } from "../model/mixture";
 import { useData } from "./load";
 import type { Odorant } from "./types";
-import type { Stimulus } from "../model/stimulus";
+import { stimulusFromData, type Stimulus } from "../model/stimulus";
 import { useStore, type DrawnMolecule, type MixturePart } from "../state/store";
 
 // A drawn molecule (Phase 2) behaves like any other odorant: these two hooks
@@ -64,12 +64,15 @@ export function useStimulus(id: string): Stimulus | undefined {
   const data = useData();
   const drawn = useStore((s) => s.drawn);
   const mixture = useStore((s) => s.mixture);
+  const imputeUntested = useStore((s) => s.imputeUntested);
   return useMemo(() => {
     if (id === DRAWN_ID) return drawn ? predictedStimulus(drawn.prediction, drawn.name) : undefined;
     if (id === MIXTURE_ID) {
       const parts = mixtureComponents(mixture, data, drawn);
       return parts.length ? mixtureStimulus(parts, parts.map((c) => c.stimulus.label).join(" + ")) : undefined;
     }
-    return data.stimuli.get(id);
-  }, [id, drawn, mixture, data]);
+    if (!imputeUntested) return data.stimuli.get(id);
+    const od = data.odorantIndex.get(id);
+    return od ? stimulusFromData(od, data.pairs.get(id), true) : undefined;
+  }, [id, drawn, mixture, imputeUntested, data]);
 }

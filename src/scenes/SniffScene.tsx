@@ -140,7 +140,7 @@ export function SniffScene({ p, sim, odorant, mixture, reduced, pal }: SceneProp
             <Label
               x={0}
               y={28}
-              text={`Air ~${formatPpm(sorp.airPpm)} · log K(air/mucus) = ${odorant.physics.log_kam.toFixed(2)} (${odorant.physics.sorption_zone}) · cleft retention ${Math.round(sorp.cleftRetention * 100)}% at ${sorp.flowMlPerS} mL/s`}
+              text={`Air ~${formatPpm(sorp.airPpm)} · log K(air/mucus) = ${odorant.physics.log_kam.toFixed(2)}${sorp.obpEnrichment >= 2 ? ` (${Math.round(sorp.obpEnrichment)}× OBP2A/mucus enrichment)` : ""} · ${Math.round(sorp.cleftRetention * sorp.omeSurvival * 100)}% net delivery`}
               pal={pal}
               muted
               size={10}

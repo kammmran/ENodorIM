@@ -9,6 +9,8 @@ export function SimulationScreen() {
   const profile = useStore((s) => s.profile);
   const sniffRegime = useStore((s) => s.sniffRegime);
   const waveform = useStore((s) => s.waveform);
+  const receptorContext = useStore((s) => s.receptorContext);
+  const imputeUntested = useStore((s) => s.imputeUntested);
   const setOdorant = useStore((s) => s.setOdorant);
   const [showOptions, setShowOptions] = useState(false);
 
@@ -19,6 +21,8 @@ export function SimulationScreen() {
   const hasCustomOptions =
     sniffRegime !== "rest" ||
     waveform !== "step" ||
+    receptorContext !== "in_vivo" ||
+    imputeUntested ||
     profile.age !== "young" ||
     Object.keys(profile.genotypes).length > 0;
 

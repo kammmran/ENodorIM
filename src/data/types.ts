@@ -58,6 +58,8 @@ export interface OdorantPairs {
   odorant: string;
   pairs: PairRecord[];
   variant_pairs: PairRecord[];
+  /** Cross-validated out-of-molecule ML/kNN predictions ONLY for untested receptors (provenance: "predicted"). */
+  imputed_pairs?: PairRecord[];
 }
 
 export interface LeffingwellDescriptors {
@@ -90,8 +92,14 @@ export interface OdorantPhysics {
   tpsa: number;
   hbd: number;
   hba: number;
-  /** log10(C_air / C_mucus) dimensionless molar partition coefficient. */
+  /** log10(C_air / C_mucus) dimensionless molar partition coefficient (includes OBP2A/mucus lipid solubilization). */
   log_kam: number;
+  /** Pure air/water log10(C_air / C_water) before mucosal lipid/OBP2A solubilization. */
+  log_kaw?: number | null;
+  /** Factor C_mucus / C_water >= 1 by which mucosal lipids & OBP2A concentrate lipophilic odorants. */
+  obp_enrichment?: number;
+  /** Functional class cleared by nasal odorant-metabolizing enzymes (ALDH/CES/UGT2A1/CYP), if any. */
+  ome_substrate?: "aldehyde" | "ester" | "phenol" | null;
   kam_source: "scott_2014" | "freesolve" | "qspr_rdkit";
   kam_doi: string;
   kam_provenance: Provenance;

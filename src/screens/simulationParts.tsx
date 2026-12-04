@@ -36,6 +36,7 @@ export function useSimulation(odorantId: string, logConc: number, profile: Perso
   const odorant = useOdorant(odorantId);
   const sniffRegime = useStore((s) => s.sniffRegime);
   const waveform = useStore((s) => s.waveform);
+  const receptorContext = useStore((s) => s.receptorContext);
   return useMemo(
     () =>
       stimulus
@@ -43,9 +44,10 @@ export function useSimulation(odorantId: string, logConc: number, profile: Perso
             physics: odorant?.physics ?? null,
             sniffRegime,
             waveform,
+            receptorContext,
           })
         : null,
-    [data, stimulus, odorant, logConc, profile, sniffRegime, waveform],
+    [data, stimulus, odorant, logConc, profile, sniffRegime, waveform, receptorContext],
   );
 }
 

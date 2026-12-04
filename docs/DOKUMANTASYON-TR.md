@@ -142,18 +142,19 @@ Modelin tamamı React arayüzünden bağımsız, saf TypeScript olarak `src/mode
 yazılmıştır ve birim testleri vardır. Yani simülasyon arayüzden ayrı olarak test
 edilebilir ve yeniden kullanılabilir.
 
-### 4.0 Nazal hava akımı ve hava–mukus sorpsiyonu — `measured` / `predicted` / `schematic`
+### 4.0 Nazal hava akımı, OBP2A çözündürmesi ve mukozal klirens — `measured` / `predicted` / `schematic`
 
-Simülasyon isteğe bağlı bir **"gaz fazı (ppm)"** giriş modu sunar (`src/model/sorption.ts`).
-Havadaki koku derişimi, deneysel veya çapraz doğrulanmış RDKit QSPR hava–mukus bölünme
-katsayısı ($K_{\text{am}} = C_{\text{hava}} / C_{\text{mukus}}$, Scott ve ark. 2014,
-doi:10.1523/jneurosci.3736-13.2014; FreeSolv, doi:10.1007/s10822-014-9747-x) ve solunum
-debisine (`rest` 150 mL/s, `sniff` 480 mL/s) bağlı Damköhler tutulma kesri üzerinden
-olfaktör mukustaki etkin molar derişime dönüştürülür. Sakin solukta çok hidrofilik
-odorantlar olfaktör yarık öncesi üst konkada kısmen tutulurken, aktif koklama (`sniff`)
-sınır tabakası kütle aktarımını artırarak bu kaybı azaltır.
+Havadaki koku derişimi, deneysel veya iki-fazlı su + mukozal lipit/OBP2A bölünme yasasıyla
+kalibre edilmiş hava–mukus bölünme katsayısı ($K_{\text{am}} = C_{\text{hava}} / C_{\text{mukus}}$,
+Scott ve ark. 2014, doi:10.1523/jneurosci.3736-13.2014; Briand ve ark. 2002,
+doi:10.1021/bi015916c; Yoshikawa ve ark. 2018, doi:10.1038/s41598-018-35102-2; $R^2 = 0{,}935$),
+mukozal koku-metabolize edici enzim (`OME`: `ALDH`, `CES`, `UGT2A1`, `CYP`;
+doi:10.1371/journal.pone.0249029) sağkalımı ve solunum debisine (`rest` 150 mL/s, `sniff`
+480 mL/s) bağlı tutulma kesri üzerinden olfaktör mukustaki etkin molar derişime bağlanır.
+Böylece hidrofobik miskler (muskon) ve steroidler (androstenon) buhar doygunluk sınırının çok
+altında fizyolojik mukozal derişimlere ulaşır.
 
-### 4.1 Reseptör aktivasyonu — `measured`
+### 4.1 Reseptör aktivasyonu ve in-vivo silier duyarlılık — `measured` / `schematic`
 
 Ölçülmüş EC50 varsa, genelleştirilmiş Hill doygunluk eğrisi kullanılır:
 
@@ -163,9 +164,15 @@ a = e · Cⁿ / (EC50ⁿ + Cⁿ)
 
 Mainland ve ark. 2015'in ham `DR.tsv` kuyularından uydurulabilen çiftlerde ölçülmüş Hill
 katsayısı `n` ve bağıl maksimum etkinlik `e` kullanılır; M2OR'un yalnızca EC50 bildirdiği
-çiftlerde dürüst varsayılan olarak `n = 1`, `e = 1` korunur. Saf yarışmalı antagonistler
-(örn. OR1D2 üzerinde undekanal, Spehr ve ark. 2003, doi:10.1126/science.1080376) tek başına
-`a = 0` verir ancak `IC50` değerini karışım modeline taşır.
+çiftlerde dürüst varsayılan olarak `n = 1`, `e = 1` korunur. Doğal OSN siliaları ve glomerüler
+yakınsama (~5.000–10.000 OSN/OR) heterolog hücre tahlillerinden ~10–30× daha duyarlı olduğu
+için (Oka ve ark. 2006, doi:10.1016/j.neuron.2006.10.019; Burton ve ark. 2022,
+doi:10.7554/elife.80470), arayüzde **In-vivo silia (15× kazanç, sürekli tarama eğrileri)** ve
+**Ham hücre tahlili** modları arasında geçiş yapılabilir; ayrıca yalnızca test edilmemiş
+reseptörler için örneklem-dışı ML tahminleri (`predicted`, daire sembolü) isteğe bağlı olarak
+gösterilebilir. Saf yarışmalı antagonistler (örn. OR1D2 üzerinde undekanal, Spehr ve ark. 2003,
+doi:10.1126/science.1080376) tek başına `a = 0` verir ancak `IC50` değerini karışım modeline
+taşır.
 
 Yalnızca taramadan bilinen agonistler, yanıt veren en düşük konsantrasyondan itibaren
 sabit bir niteliksel düzeye (**0,5**) geçer. Test aralığının üzerine uydurulmuş bir EC50

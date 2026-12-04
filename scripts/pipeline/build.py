@@ -13,6 +13,7 @@ from collections import Counter, defaultdict
 from contextlib import redirect_stdout
 from datetime import date
 
+import numpy as np
 import pandas as pd
 
 from . import (
@@ -314,6 +315,7 @@ def main(refresh: bool = False) -> None:
     predict_index.write(pindex, pblob)
     model = train_model.train(pindex, pblob)
     train_model.write(model)
+    _attach_imputed_pairs(odorant_rows, pair_rows, pindex, pblob, model)
     write_json("prediction_summary.json", dict(
         meta=dict(built=date.today().isoformat()),
         neighbours=dict(
@@ -358,6 +360,104 @@ def main(refresh: bool = False) -> None:
     (PROCESSED / "summary.txt").write_text(text)
 
 
+def _attach_imputed_pairs(odorant_rows: list[dict], pair_rows: list[dict], pindex: dict, pblob: bytes, model: dict) -> None:
+    """Compute strict leave-self-out ML + Morgan-kNN predictions ONLY for untested ORs of each odorant."""
+    rec_mols = pindex["receptors"]["molecules"]
+    n_mols = len(rec_mols)
+    nb = pindex["fingerprint"]["n_bytes"]
+    ref_packed = np.frombuffer(pblob, dtype=np.uint8, count=n_mols * nb).reshape(n_mols, nb)
+    ref_bits = np.unpackbits(ref_packed, axis=1)  # (n_mols, 2048)
+    ref_ones = ref_bits.sum(axis=1).astype(np.float64)
+
+    reliable_models = [r for r in model["receptors"] if r["auc"] >= 0.7]
+    od_by_id = {o["id"]: o for o in odorant_rows}
+
+    for pr in pair_rows:
+        od = od_by_id.get(pr["odorant"])
+        smiles = od.get("smiles") if od else None
+        packed = predict_index._packed(smiles) if smiles else None
+        if not packed:
+            pr["imputed_pairs"] = []
+            continue
+        q_bits = np.unpackbits(np.frombuffer(packed, dtype=np.uint8))  # (2048,)
+        q_ones = float(q_bits.sum())
+        exclude_iks = {x for x in (od.get("inchikey"), od.get("m2or_inchikey")) if x}
+
+        inter = (ref_bits @ q_bits.astype(np.int32)).astype(np.float64)
+        denom = ref_ones + q_ones - inter
+        sims = np.where(denom > 0, inter / denom, 0.0)
+        for idx, m in enumerate(rec_mols):
+            if m["inchikey"] in exclude_iks or m["inchikey"][:14] in {k[:14] for k in exclude_iks}:
+                sims[idx] = 0.0
+
+        # Top k=40 neighbours with Tanimoto >= 0.2
+        cand_idx = np.where(sims >= 0.2)[0]
+        cand_idx = cand_idx[np.argsort(-sims[cand_idx])][:40]
+
+        support: dict[str, float] = defaultdict(float)
+        yes: dict[str, float] = defaultdict(float)
+        ec50_wsum: dict[str, float] = defaultdict(float)
+        ec50_w: dict[str, float] = defaultdict(float)
+        pos_cnt: dict[str, int] = defaultdict(int)
+        tot_cnt: dict[str, int] = defaultdict(int)
+        top_nbr: dict[str, tuple[float, str]] = {}
+
+        for idx in cand_idx:
+            s_val = float(sims[idx])
+            m = rec_mols[int(idx)]
+            for ag in m.get("agonists", []):
+                g = ag["r"]
+                support[g] += s_val
+                yes[g] += s_val
+                pos_cnt[g] += 1
+                tot_cnt[g] += 1
+                if g not in top_nbr or s_val > top_nbr[g][0]:
+                    top_nbr[g] = (s_val, m["name"])
+                if ag.get("ec50") is not None:
+                    ec50_wsum[g] += s_val * float(ag["ec50"])
+                    ec50_w[g] += s_val
+            for g in m.get("inactive", []):
+                support[g] += s_val
+                tot_cnt[g] += 1
+
+        knn_scores = {g: yes[g] / sup for g, sup in support.items() if sup >= 1.0}
+        learned_scores: dict[str, tuple[float, float]] = {}
+        for rm in reliable_models:
+            z = float(rm["intercept"]) + sum(float(c) for b, c in zip(rm["bits"], rm["coef"]) if q_bits[int(b)])
+            prob = 1.0 / (1.0 + math.exp(-max(-30.0, min(30.0, z))))
+            learned_scores[rm["receptor"]] = (prob, float(rm["auc"]))
+
+        tested_genes = {p["receptor"] for p in pr["pairs"]}
+        candidate_genes = (set(knn_scores) | set(learned_scores)) - tested_genes
+        imputed = []
+        for g in sorted(candidate_genes):
+            if g in learned_scores:
+                score, auc = learned_scores[g]
+                method_note = f"L2 logistic model (5-fold CV AUC = {auc:.2f}, score = {score:.2f})"
+            else:
+                score = knn_scores[g]
+                nbr_sim, nbr_name = top_nbr.get(g, (0.0, "similar odorant"))
+                method_note = f"Morgan r=2 Tanimoto kNN (score = {score:.2f}; closest active: {nbr_name}, sim = {nbr_sim:.2f})"
+            if score < 0.5:
+                continue
+            pred_log_ec50 = round(ec50_wsum[g] / ec50_w[g], 3) if ec50_w.get(g, 0.0) > 0 else round(-4.4 - 1.4 * (score - 0.5), 3)
+            imputed.append(dict(
+                receptor=g,
+                status="agonist",
+                quality="ec50",
+                provenance="predicted",
+                log_ec50=pred_log_ec50,
+                efficacy=round(min(1.0, 0.45 + 0.55 * score), 2),
+                n_positive=int(pos_cnt.get(g, 0)),
+                n_experiments=int(tot_cnt.get(g, 0)),
+                dois=[],
+                assays=["ML / Morgan Tanimoto imputation"],
+                curation=f"Predicted for an untested receptor via {method_note}; excluded from measured-only mode.",
+            ))
+        imputed.sort(key=lambda r: (r.get("log_ec50", 0.0), r["receptor"]))
+        pr["imputed_pairs"] = imputed
+
+
 def _fmt_ec50(p: m2or.Pair) -> str:
     if p.log_ec50 is not None:
         um = 10 ** p.log_ec50 * 1e6
@@ -380,7 +480,8 @@ def print_summary(h, pairs, ref_pairs, mapping, coding, receptor_rows, seed_repo
     print(f"Reference-allele pairs: agonist {st['agonist']:,} | non-agonist {st['non_agonist']:,} | inconclusive {st['inconclusive']:,}")
     print("   agonists by evidence: " + ", ".join(f"{k[1]} {v}" for k, v in sorted(q.items()) if k[0] == "agonist"))
     print(f"Mainland 2015 continuous Hill/efficacy curves fitted from raw DR.tsv: {len(hill_fits)} reference-allele pairs")
-    print(f"Physicochemical nasal-sorption QSPR fallback (5-fold CV on Scott 2014 + FreeSolv, n={phys_builder.qspr_n}): R^2 = {phys_builder.qspr_r2:.3f}")
+    print(f"Two-phase OBP2A/mucus solubilization fit (Scott 2014 vs FreeSolv): R^2 = {phys_builder.twophase_r2:.3f}, RMSE = {phys_builder.twophase_rmse:.3f} log units")
+    print(f"Physicochemical nasal-sorption QSPR fallback (5-fold CV on Scott 2014 + 2-phase FreeSolv, n={phys_builder.qspr_n}): R^2 = {phys_builder.qspr_r2:.3f}")
     with_ag = {p.gene for p in ref_pairs if p.status == "agonist"}
     tested = {p.gene for p in ref_pairs if p.status != "inconclusive"}
     print(f"HGNC protein-coding human OR genes: {len(coding)}")

@@ -139,8 +139,22 @@ export function predictedOdorant(p: Prediction, name = "Drawn molecule"): Odoran
 
 /** The drawn molecule as a Stimulus the simulation can run unchanged. */
 export function predictedStimulus(p: Prediction, name = "Drawn molecule"): Stimulus {
+  const byRec = new Map(p.receptors.map((r) => [r.receptor, r]));
+  const merged = [...p.receptors.map((r) => ({ ...r, score: combinedScore(p, r.receptor, r.score).score }))];
+  for (const l of p.learned) {
+    if (l.reliable && l.probability >= 0.5 && !byRec.has(l.receptor)) {
+      merged.push({
+        receptor: l.receptor,
+        score: l.probability,
+        logEc50: -4.4 - 1.4 * (l.probability - 0.5),
+        support: 1,
+        for: [],
+        against: [],
+      });
+    }
+  }
   const responses = new Map<string, ResponseModel>();
-  for (const pair of predictedPairs(p.receptors)) {
+  for (const pair of predictedPairs(merged)) {
     responses.set(pair.receptor, {
       receptor: pair.receptor,
       state: dataState(pair),

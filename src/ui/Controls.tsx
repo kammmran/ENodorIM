@@ -1,6 +1,6 @@
 import { useData } from "../data/load";
 import { DRAWN_ID } from "../data/predictService";
-import { formatConc } from "../model/activation";
+import { formatConc, type ReceptorContext } from "../model/activation";
 import { activeModifiers, type AgeBand, type PersonProfile } from "../model/modifiers";
 import { airFromMucusMolar, formatPpm, type SniffRegime } from "../model/sorption";
 import { genotypeCasesFor } from "../model/stimulus";
@@ -89,10 +89,38 @@ export function ConcentrationSlider({ odorantId, compact = false }: { odorantId?
 export function SniffControls() {
   const sniffRegime = useStore((s) => s.sniffRegime);
   const waveform = useStore((s) => s.waveform);
+  const receptorContext = useStore((s) => s.receptorContext);
+  const imputeUntested = useStore((s) => s.imputeUntested);
   const setSniffRegime = useStore((s) => s.setSniffRegime);
   const setWaveform = useStore((s) => s.setWaveform);
+  const setReceptorContext = useStore((s) => s.setReceptorContext);
+  const setImputeUntested = useStore((s) => s.setImputeUntested);
   return (
-    <div style={{ display: "grid", gap: 8, marginTop: 8 }}>
+    <div style={{ display: "grid", gap: 10 }}>
+      <div className="field" style={{ margin: 0 }}>
+        <span className="label">Receptor sensitivity</span>
+        <Seg<ReceptorContext>
+          label="Receptor sensitivity mode"
+          value={receptorContext}
+          options={[
+            { value: "in_vivo", label: "In-vivo cilia (15×)" },
+            { value: "in_vitro", label: "Raw cell assay" },
+          ]}
+          onChange={setReceptorContext}
+        />
+      </div>
+      <div className="field" style={{ margin: 0 }}>
+        <span className="label">Untested ORs in M2OR</span>
+        <Seg<"blank" | "impute">
+          label="Untested receptor handling"
+          value={imputeUntested ? "impute" : "blank"}
+          options={[
+            { value: "blank", label: "Measured only" },
+            { value: "impute", label: "+ Predict untested (ML)" },
+          ]}
+          onChange={(v) => setImputeUntested(v === "impute")}
+        />
+      </div>
       <div className="field" style={{ margin: 0 }}>
         <span className="label">Nasal airflow</span>
         <Seg<SniffRegime>
@@ -100,7 +128,7 @@ export function SniffControls() {
           value={sniffRegime}
           options={[
             { value: "rest", label: "Rest (150 mL/s)" },
-            { value: "sniff", label: "Active sniff (480 mL/s)" },
+            { value: "sniff", label: "Sniff (480 mL/s)" },
           ]}
           onChange={setSniffRegime}
         />
