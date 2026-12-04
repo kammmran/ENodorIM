@@ -18,6 +18,7 @@ import pandas as pd
 
 from . import (
     genotypes,
+    inference_engine,
     m2or,
     odorants,
     pharmacology,
@@ -319,6 +320,7 @@ def main(refresh: bool = False) -> None:
     model = train_model.train(pindex, pblob)
     train_model.write(model)
     _attach_imputed_pairs(odorant_rows, pair_rows, pindex, pblob, model)
+    inf_art, sci_bench = inference_engine.build_all(odorant_rows, pair_rows, pindex, pblob)
     write_json("prediction_summary.json", dict(
         meta=dict(built=date.today().isoformat()),
         neighbours=dict(

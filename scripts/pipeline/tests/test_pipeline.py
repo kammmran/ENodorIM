@@ -47,6 +47,14 @@ def test_processed_datasets_and_structures():
     assert len(pr["odorants"]) == 42
     assert pi["descriptors"]["count"] >= 5000
 
+    inf = json.loads((PROCESSED / "inference_artifacts.json").read_text())
+    sb = json.loads((PROCESSED / "scientific_benchmark.json").read_text())
+    assert inf["calibration"]["calibrated_ece"] < inf["calibration"]["raw_ece"]
+    assert inf["calibration"]["empirical_coverage_90"] >= 0.85
+    assert len(inf["receptor_perception"]) >= 25
+    assert len(inf["odor_space"]["points"]) >= 350
+    assert sb["odor_prediction"]["scaffold_split"]["auroc"] > 0.70
+
     # Zero unresolved DOIs
     unresolved = [r for r in refs["references"] if not r.get("resolved")]
     assert unresolved == []

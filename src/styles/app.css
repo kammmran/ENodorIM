@@ -252,6 +252,7 @@ select:focus, input:focus { outline: none; border-color: var(--accent); }
 .prov-measured { color: var(--ink-2); }
 .prov-schematic { color: var(--muted); }
 .prov-predicted { color: var(--accent); background: var(--accent-wash); }
+.prov-ood { color: #c93b2b; background: rgba(201, 59, 43, 0.14); }
 .prov-illustrative { color: var(--muted); }
 .prov-note { color: var(--muted); }
 
@@ -304,10 +305,26 @@ select:focus, input:focus { outline: none; border-color: var(--accent); }
   margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line);
 }
 .chip-btn {
+  display: inline-flex; align-items: center; gap: 5px;
   border: 1px solid var(--line); background: var(--surface-2); color: var(--ink-2);
   border-radius: 999px; padding: 3px 10px; font-size: 0.74rem; font-weight: 500; cursor: pointer;
 }
 .chip-btn:hover { color: var(--ink); border-color: var(--axis); background: var(--surface); }
+.chip-btn.active { border-color: var(--accent); background: var(--accent-wash); color: var(--ink); font-weight: 600; }
+.swatch { display: inline-block; width: 8px; height: 8px; border-radius: 999px; }
+.decomp-bar {
+  display: flex; gap: 1px; height: 4px; border-radius: 2px; overflow: hidden;
+  background: var(--surface-2); margin-top: 4px; max-width: 220px;
+}
+.decomp-bar > span { height: 100%; }
+.compare-cols {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: var(--s3);
+}
+.odor-map-svg {
+  display: block; width: 100%; height: auto;
+  background: color-mix(in srgb, var(--bg) 50%, var(--surface));
+  border: 1px solid var(--line); border-radius: var(--radius);
+}
 
 .smell-results { display: grid; gap: var(--s3); min-width: 0; }
 .smell-results .panel + .panel { margin-top: 0; }

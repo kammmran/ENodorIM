@@ -1,5 +1,5 @@
 ------------------------------------------------------------------------------
-DATA SUMMARY  (M2OR file: M2OR_20230428.csv; built 2026-12-04)
+DATA SUMMARY  (M2OR file: M2OR_20230428.csv; built 2026-12-05)
 ------------------------------------------------------------------------------
 Human single-compound experiments: 47,316  ->  consensus pairs: 37,849 (reference alleles 27,503, variant alleles 10,346)
 Reference-allele pairs: agonist 1,306 | non-agonist 25,827 | inconclusive 370
@@ -23,8 +23,8 @@ propionic acid  [XBDQKXXYIPTUBI-UHFFFAOYSA-N]
    claim OR51E2: CONFIRMED agonist
 
 muscone (racemic)  [ALHUZKCOMYUFRB-UHFFFAOYSA-N]
-   other stereo form in M2OR: ALHUZKCOMYUFRB-OAHLLOKOSA-N  tested on 1, agonists: OR5AN1 (ec50, EC50 13.3 µM)
    other stereo form in M2OR: ALHUZKCOMYUFRB-HNNXBMFYSA-N  tested on 1, agonists: OR5AN1 (ec50, EC50 11.3 µM)
+   other stereo form in M2OR: ALHUZKCOMYUFRB-OAHLLOKOSA-N  tested on 1, agonists: OR5AN1 (ec50, EC50 13.3 µM)
    tested on 394 receptors, 3 agonists
      + OR1A1     secondaryScreening                                     10.1016/j.jsb.2007.04.013; 10.1523/jneurosci.3259-15.2016
      + OR5A2     ec50                EC50 5.62 µM                       10.1016/j.neuron.2013.10.021; 10.1093/chemse/bjaa007; 10.152
@@ -706,15 +706,19 @@ MOST BROADLY TUNED (reference allele, >= 20 molecules tested)
 ------------------------------------------------------------------------------
 REFERENCES
 ------------------------------------------------------------------------------
-88 references; unresolved DOIs: 0 []
+92 references; unresolved DOIs: 0 []
    10.1007/s10822-014-9747-x           Mobley & Guthrie       2014  FreeSolv: a database of experimental and calculated hydration free ene
+   10.1016/j.cell.2006.02.023          Bautista et al.        2006  TRPA1 Mediates the Inflammatory Actions of Environmental Irritants and
    10.1016/j.cell.2025.12.017          Wang et al.            2026  Structural decoding of reversible covalent linkage of odorants in huma
    10.1016/j.cell.2025.12.018          Han et al.             2026  Mechanistic insights into fatty acid odor detection mediated by class 
+   10.1016/j.cub.2013.07.030           Jaeger et al.          2013  A Mendelian Trait for Olfactory Sensitivity Affects Odor Experience an
    10.1016/j.cub.2020.04.086           Pfister et al.         2020  Odorant Receptor Inhibition Is Fundamental to Odor Encoding
    10.1016/j.cub.2022.02.062           Arshamian et al.       2022  The perception of odor pleasantness is shared across cultures
    10.1016/j.neuron.2006.10.019        Oka et al.             2006  Odorant Receptor Map in the Mouse Olfactory Bulb: In Vivo Sensitivity 
    10.1016/j.neuron.2010.04.009        Olsen et al.           2010  Divisive Normalization in Olfactory Population Codes
+   10.1016/j.neuron.2013.10.021        Shirasu et al.         2014  Olfactory Receptor and Neural Pathway Responsible for Highly Selective
    10.1016/j.neuron.2015.06.019        Banerjee et al.        2015  An Interglomerular Circuit Gates Glomerular Output and Implements Gain
+   10.1016/s0092-8674(02)00652-9       Peier et al.           2002  A TRP Channel that Senses Cold Stimuli and Menthol
    10.1016/s0092-8674(94)90562-2       Chess et al.           1994  Allelic inactivation regulates olfactory receptor gene expression
    10.1021/acs.iecr.9b01225            Wakayama et al.        2019  Method for Predicting Odor Intensity of Perfumery Raw Materials Using 
    10.1021/bi015916c                   Briand et al.          2002  Evidence of an Odorant-Binding Protein in the Human Olfactory Mucus:  
@@ -735,6 +739,7 @@ REFERENCES
    10.1073/pnas.2116576119             Mayhew et al.          2022  Transport features predict if a molecule is odorous
    10.1085/jgp.201010528               Reisert                2010  Origin of basal activity in mammalian olfactory receptor neurons
    10.1085/jgp.201110645               Reisert & Zhao         2011  Response kinetics of olfactory receptor neurons and the implications i
+   10.1093/chemse/22.4.447             Laska et al.           1997  Trigeminal Perception of Odorant Quality in Congenitally Anosmic Subje
    10.1093/chemse/bjr094               Abraham et al.         2012  An Algorithm for 353 Odor Detection Thresholds in Humans
    10.1093/chemse/bjs049               McRae et al.           2012  Genetic Variation in the Odorant Receptor OR2J3 Is Associated with the
    10.1093/nar/gkac888                 Seal et al.            2023  Genenames.org: the HGNC resources in 2023
@@ -774,7 +779,7 @@ GENOTYPE CASES (alleles compared within one paper)
    OR10G4 × guaiacol (curated) [10.1038/nn.3598]: reference: agonist EC50 0.0398 µM; APT (2 aa): agonist EC50 0.02 µM; VLT (5 aa): agonist EC50 3.16 µM; ALI (8 aa): non_agonist
 
 PREDICTION INDEX (Phase 2 nearest-neighbour baseline)
-   hold-one-out over 142 molecules with enough ground truth: top-ranked prediction correct 62% of the time (n = 138); precision 0.48, recall 0.13 at score >= 0.5
+   hold-one-out over 142 molecules with enough ground truth: top-ranked prediction correct 61% of the time (n = 138); precision 0.48, recall 0.13 at score >= 0.5
    receptor reference set: 654 molecules, 1306 measured agonist pairs (median 4 receptors tested per molecule)
    descriptor reference set: 7135 molecules with expert odor labels
    fingerprints: 1947 KiB (2048-bit Morgan, radius 2, chirality on)

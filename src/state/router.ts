@@ -4,31 +4,38 @@ import { useSyncExternalStore } from "react";
 export type Route =
   | { page: "start" }
   | { page: "simulate" }
+  | { page: "compare" }
   | { page: "receptors"; gene?: string }
   | { page: "odorants"; id?: string }
+  | { page: "literature" }
   | { page: "draw" }
   | { page: "mixtures" }
   | { page: "benchmark" }
+  | { page: "lab" }
   | { page: "how" };
 
 export function parseRoute(hash: string): Route {
-  // Shareable links append a query string (see shareLink.ts); it is not part
-  // of the path.
   const path = hash.split("?")[0];
   const parts = path.replace(/^#\/?/, "").split("/").filter(Boolean).map(decodeURIComponent);
   switch (parts[0]) {
     case "simulate":
       return { page: "simulate" };
+    case "compare":
+      return { page: "compare" };
     case "receptors":
       return { page: "receptors", gene: parts[1] };
     case "odorants":
       return { page: "odorants", id: parts[1] };
+    case "literature":
+      return { page: "literature" };
     case "draw":
       return { page: "draw" };
     case "mixtures":
       return { page: "mixtures" };
     case "benchmark":
       return { page: "benchmark" };
+    case "lab":
+      return { page: "lab" };
     case "how":
       return { page: "how" };
     default:

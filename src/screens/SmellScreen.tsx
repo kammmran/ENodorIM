@@ -1,4 +1,5 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { loadInferenceArtifacts, type InferenceArtifacts } from "../data/inferenceService";
 import { useData } from "../data/load";
 import {
   DRAWN_ID,
@@ -10,18 +11,30 @@ import {
   type Prediction,
 } from "../data/predictService";
 import type { DravnieksDescriptors, KellerDescriptors, LeffingwellDescriptors, Odorant } from "../data/types";
+import { recommendExperiments } from "../model/activeLearning";
 import { formatConc } from "../model/activation";
 import { EVIDENCE_LABEL } from "../model/evidence";
+import { buildCatalogEvidenceGraph } from "../model/evidenceGraph";
 import { SCORE_THRESHOLD, type IndexMolecule } from "../model/predict";
 import { simulate } from "../model/simulation";
 import { formatPpm } from "../model/sorption";
 import { genotypeCasesFor } from "../model/stimulus";
+import { evaluateTrigeminalAndTemporal } from "../model/trigeminal";
+import { assessApplicabilityDomain, buildCalibratedOdorProfile } from "../model/uncertainty";
 import { useStimulus } from "../data/useOdorant";
 import { go } from "../state/router";
 import { useStore } from "../state/store";
 import { usePalette } from "../ui/colors";
 import { ConcentrationSlider, Seg } from "../ui/Controls";
 import { ExportButtons } from "../ui/ExportButtons";
+import {
+  ActiveLearningCard,
+  CalibratedConfidenceCard,
+  DomainBadge,
+  EvidenceGraphAndContradictionsCard,
+  ReceptorExplainabilityCard,
+  TrigeminalAndTemporalCard,
+} from "../ui/InferencePanels";
 import { Molecule } from "../ui/Molecule";
 import { GridLegend, ReceptorGrid } from "../ui/ReceptorGrid";
 import { Cite, Prov } from "../ui/Refs";
@@ -134,9 +147,14 @@ export function SmellScreen({ initialMode = "catalog" }: { initialMode?: "catalo
   const [libQuery, setLibQuery] = useState("");
   const [libHits, setLibHits] = useState<IndexMolecule[]>([]);
   const [atlasMolCount, setAtlasMolCount] = useState<number>(7135);
+  const [infArt, setInfArt] = useState<InferenceArtifacts | null>(null);
   const [showSimDrawer, setShowSimDrawer] = useState(false);
 
   const bundleRef = useRef<PredictBundle | null>(null);
+
+  useEffect(() => {
+    loadInferenceArtifacts().then(setInfArt, () => {});
+  }, []);
 
   useEffect(() => {
     if (initialMode === "custom") setSourceMode("custom");
@@ -277,6 +295,129 @@ export function SmellScreen({ initialMode = "catalog" }: { initialMode?: "catalo
     if (!sim) return [];
     return sim.acts.map((act) => ({ mode: "activation" as const, act }));
   }, [sim]);
+
+  // Scientific inference layer: Applicability Domain, Calibrated Probabilities, Conformal Set,
+  // CN V Trigeminal subsystem, Evidence Graph & Active Learning
+  const domainAssessment = useMemo(() => {
+    if (sourceMode === "catalog") {
+      return assessApplicabilityDomain({
+        neighborSimilarities: [1.0],
+        smiles: catalogOdorant.smiles,
+        mw: catalogOdorant.mw,
+        tpsa: phys?.tpsa ?? null,
+        transportProb: phys?.transport_prob ?? null,
+        spec: infArt?.applicability_domain,
+        isMeasuredCatalog: true,
+      });
+    }
+    return assessApplicabilityDomain({
+      neighborSimilarities: prediction?.descriptorNeighbours.map((n) => n.similarity) ?? [],
+      smiles: smilesInput,
+      spec: infArt?.applicability_domain,
+      isMeasuredCatalog: false,
+    });
+  }, [sourceMode, catalogOdorant, phys, prediction, smilesInput, infArt]);
+
+  const activeReceptorGenes = useMemo(
+    () =>
+      sourceMode === "catalog"
+        ? (sim?.active.map((x) => x.receptor) ?? [])
+        : predictedReceptors.map((r) => r.receptor),
+    [sourceMode, sim, predictedReceptors],
+  );
+
+  const calibratedProfile = useMemo(() => {
+    if (sourceMode === "catalog") {
+      const words = topSmellWords(catalogOdorant, 8);
+      return buildCalibratedOdorProfile({
+        rawDescriptors: words.map((w, i) => ({ label: w, weight: Math.max(0.25, 0.78 - i * 0.08) })),
+        exactSensoryLabels: words,
+        exactAtlasCount: catalogAtlases.length,
+        hasHumanPanel: Boolean(keller || drav),
+        activeReceptors: activeReceptorGenes,
+        associations: infArt?.receptor_perception ?? [],
+        calibration: infArt?.calibration,
+        domain: domainAssessment,
+      });
+    }
+    if (!prediction) return [];
+    return buildCalibratedOdorProfile({
+      rawDescriptors: prediction.descriptors,
+      exactSensoryLabels: prediction.exactDescriptorMatch?.labels,
+      exactAtlasCount: prediction.exactDescriptorMatch?.sources.length ?? 0,
+      hasHumanPanel: false,
+      activeReceptors: activeReceptorGenes,
+      associations: infArt?.receptor_perception ?? [],
+      calibration: infArt?.calibration,
+      domain: domainAssessment,
+    });
+  }, [sourceMode, catalogOdorant, catalogAtlases, keller, drav, prediction, activeReceptorGenes, infArt, domainAssessment]);
+
+  const trigeminalReport = useMemo(
+    () =>
+      sourceMode === "catalog"
+        ? evaluateTrigeminalAndTemporal({
+            odorantId: catalogOdorant.id,
+            smiles: catalogOdorant.smiles,
+            concMolar: 10 ** logConc,
+            logKam: phys?.log_kam,
+            mw: catalogOdorant.mw,
+          })
+        : evaluateTrigeminalAndTemporal({
+            smiles: smilesInput,
+            concMolar: 10 ** logConc,
+          }),
+    [sourceMode, catalogOdorant, phys, smilesInput, logConc],
+  );
+
+  const catalogEvidenceGraph = useMemo(() => {
+    if (sourceMode !== "catalog") return null;
+    const pr = data.pairs.get(catalogOdorant.id);
+    return buildCatalogEvidenceGraph({
+      odorant: catalogOdorant,
+      pairs: pr?.pairs ?? [],
+      receptors: data.receptors,
+      structures: data.structures,
+      genotypeCases: data.genotypeCases,
+      builtDate: data.meta.built,
+    });
+  }, [sourceMode, catalogOdorant, data]);
+
+  const assayRecommendations = useMemo(() => {
+    if (sourceMode === "catalog") {
+      const pr = data.pairs.get(catalogOdorant.id);
+      const testedSet = new Set((pr?.pairs ?? []).filter((p) => p.status !== "inconclusive").map((p) => p.receptor));
+      const inconc = (pr?.pairs ?? []).filter((p) => p.status === "inconclusive").map((p) => p.receptor);
+      const imputedCands = (pr?.imputed_pairs ?? []).map((ip) => ({
+        receptor: ip.receptor,
+        prob: ip.efficacy ?? 0.55,
+      }));
+      return recommendExperiments({
+        moleculeName: catalogOdorant.name,
+        testedReceptors: testedSet,
+        inconclusiveReceptors: inconc,
+        candidatePredictions: imputedCands,
+        topDescriptors: topSmellWords(catalogOdorant, 5),
+        associations: infArt?.receptor_perception ?? [],
+        hasHumanPanel: Boolean(keller || drav),
+      });
+    }
+    if (!prediction) return [];
+    const testedInExact = new Set<string>();
+    const cands = prediction.receptors.map((r) => {
+      const comb = combinedScore(prediction, r.receptor, r.score);
+      const lm = prediction.learnedByReceptor.get(r.receptor);
+      return { receptor: r.receptor, prob: comb.score, auc: lm?.auc ?? null };
+    });
+    return recommendExperiments({
+      moleculeName: customName || "Custom molecule",
+      testedReceptors: testedInExact,
+      candidatePredictions: cands,
+      topDescriptors: calibratedProfile.slice(0, 4).map((d) => d.label),
+      associations: infArt?.receptor_perception ?? [],
+      hasHumanPanel: false,
+    });
+  }, [sourceMode, catalogOdorant, data.pairs, keller, drav, prediction, customName, calibratedProfile, infArt]);
 
   return (
     <div className="smell-workspace">
@@ -489,6 +630,15 @@ export function SmellScreen({ initialMode = "catalog" }: { initialMode?: "catalo
                     <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
                       <span className="eyebrow">How it smells</span>
                       <Prov kind="measured" />
+                      <DomainBadge domain={domainAssessment} />
+                      <button
+                        type="button"
+                        className="chip-btn"
+                        onClick={() => go(`/compare?a=${catalogOdorant.id}`)}
+                        title="Compare side-by-side with another molecule"
+                      >
+                        Compare ⇄
+                      </button>
                     </div>
                     <h1>{catalogOdorant.name}</h1>
                     <div className="tiny muted mono">
@@ -680,6 +830,8 @@ export function SmellScreen({ initialMode = "catalog" }: { initialMode?: "catalo
                     </div>
                   );
                 })}
+
+                <CalibratedConfidenceCard calibrated={calibratedProfile} domain={domainAssessment} />
               </section>
 
               {/* Secondary Card: Human Receptors Detecting This Molecule */}
@@ -802,7 +954,9 @@ export function SmellScreen({ initialMode = "catalog" }: { initialMode?: "catalo
 
                 {prediction && status.kind === "ready" && (
                   <>
-                    {/* Exact recorded expert odor labels if in the 3,522-molecule Leffingwell set */}
+                    <CalibratedConfidenceCard calibrated={calibratedProfile} domain={domainAssessment} />
+
+                    {/* Exact recorded expert odor labels if in the 6-atlas library */}
                     {prediction.exactDescriptorMatch && (
                       <div className="smell-banner" style={{ marginBottom: 14 }}>
                         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
@@ -980,6 +1134,31 @@ export function SmellScreen({ initialMode = "catalog" }: { initialMode?: "catalo
             </>
           )}
 
+          {/* SEPARATE BIOLOGICAL SUBSYSTEM: CN V TRIGEMINAL & TEMPORAL ADAPTATION */}
+          {(sourceMode === "catalog" || (prediction && status.kind === "ready")) && (
+            <TrigeminalAndTemporalCard report={trigeminalReport} />
+          )}
+
+          {/* RECEPTOR -> PERCEPTION EXPLAINABILITY (CAUSAL GENETICS VS CORRELATION) */}
+          {infArt && activeReceptorGenes.length > 0 && (
+            <ReceptorExplainabilityCard
+              activeReceptors={activeReceptorGenes}
+              associations={infArt.receptor_perception}
+            />
+          )}
+
+          {/* FORMAL 5-LAYER EVIDENCE GRAPH & CONTRADICTION TRACKER */}
+          {catalogEvidenceGraph && <EvidenceGraphAndContradictionsCard graph={catalogEvidenceGraph} />}
+
+          {/* ACTIVE LEARNING: RECOMMENDED NEXT WET-LAB / SENSORY EXPERIMENTS */}
+          {assayRecommendations.length > 0 && (
+            <ActiveLearningCard
+              recommendations={assayRecommendations}
+              moleculeName={sourceMode === "catalog" ? catalogOdorant.name : customName}
+              smiles={sourceMode === "catalog" ? catalogOdorant.smiles : smilesInput}
+            />
+          )}
+
           {/* OPTIONAL ON-DEMAND NEURAL SIMULATION ("if need to show simulation then open it") */}
           {sim && (sourceMode === "catalog" || predictedReceptors.length > 0) && (
             <section className="panel sim-launcher" aria-label="Optional neural pathway simulation">
@@ -987,8 +1166,8 @@ export function SmellScreen({ initialMode = "catalog" }: { initialMode?: "catalo
                 <div>
                   <h2 style={{ marginBottom: 2 }}>Step-by-step neural pathway simulation</h2>
                   <p className="tiny muted" style={{ margin: 0 }}>
-                    Optional: inspect nasal airflow sorption, GPCR binding, ciliary cAMP/Ca²⁺/ANO2 currents, OSN spikes,
-                    glomeruli, and olfactory cortex.
+                    Optional mechanistic-inspired computational model (nasal sorption → GPCR binding → cAMP/Ca²⁺/ANO2 →
+                    OSN spikes → glomeruli → cortex; schematic pathway model, not a clinically validated digital twin).
                   </p>
                 </div>
                 <div className="sim-launcher-actions">

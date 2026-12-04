@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { SHIPPED, familyResult, loadBenchmark } from "../data/benchmarkService";
+import { loadScientificBenchmark, type ScientificBenchmark } from "../data/inferenceService";
 import type { BenchmarkFamily, ModelBenchmark } from "../data/types";
 import { RELIABLE_AUC } from "../model/learned";
 import { usePalette } from "../ui/colors";
@@ -10,9 +11,11 @@ const signed = (x: number) => (Math.abs(x) < 0.0005 ? "0.000" : `${x > 0 ? "+" :
 
 export function BenchmarkScreen() {
   const [bench, setBench] = useState<ModelBenchmark | null>(null);
+  const [sci, setSci] = useState<ScientificBenchmark | null>(null);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
     loadBenchmark().then(setBench, (e: Error) => setError(e.message));
+    loadScientificBenchmark().then(setSci, () => {});
   }, []);
 
   if (error)
@@ -36,7 +39,147 @@ export function BenchmarkScreen() {
 
   return (
     <div className="prose">
-      <h1>Model benchmark</h1>
+      <h1>Scientific Validation &amp; Benchmark Suite</h1>
+      {sci && (
+        <>
+          <p className="small muted">
+            Version <strong>{sci.meta.version}</strong> · Dataset <code className="mono">{sci.meta.dataset_version}</code> ·{" "}
+            {sci.meta.note}
+          </p>
+
+          <h2>1. Odor descriptor prediction, isotonic calibration &amp; split-conformal coverage</h2>
+          <p>
+            Evaluated across <strong>{sci.odor_prediction.n_molecules.toLocaleString()}</strong> odor-characterized molecules
+            ({sci.odor_prediction.n_labels_evaluated} major odor families). Splitting by{" "}
+            <strong>Bemis–Murcko chemical scaffolds</strong> reveals the true generalization penalty (
+            <strong>−{sci.odor_prediction.scaffold_drop_auroc.toFixed(3)} AUROC</strong>) hidden by random splits. Isotonic
+            calibration cuts Expected Calibration Error (ECE) by{" "}
+            <strong>
+              {Math.round((1 - sci.odor_prediction.calibration.calibrated_ece / sci.odor_prediction.calibration.raw_ece) * 100)}%
+            </strong>{" "}
+            ({sci.odor_prediction.calibration.raw_ece.toFixed(4)} → {sci.odor_prediction.calibration.calibrated_ece.toFixed(4)}),
+            and finite-sample split-conformal sets achieve{" "}
+            <strong>{(sci.odor_prediction.calibration.conformal_empirical_coverage * 100).toFixed(1)}%</strong> empirical
+            coverage on held-out scaffolds at the {(sci.odor_prediction.calibration.conformal_target_coverage * 100).toFixed(0)}%
+            target.
+          </p>
+          <table className="data">
+            <thead>
+              <tr>
+                <th>Validation split</th>
+                <th className="num">Mean AUROC</th>
+                <th className="num">Mean AUPRC</th>
+                <th className="num">Macro-F1</th>
+                <th className="num">Top-3 hit rate</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>5-fold Random Split</td>
+                <td className="num">{f3(sci.odor_prediction.random_split.auroc)}</td>
+                <td className="num">{f3(sci.odor_prediction.random_split.auprc)}</td>
+                <td className="num">{f3(sci.odor_prediction.random_split.macro_f1)}</td>
+                <td className="num">{(sci.odor_prediction.random_split.top3_hit_rate * 100).toFixed(1)}%</td>
+              </tr>
+              <tr>
+                <td>
+                  <strong>5-fold Bemis–Murcko Scaffold Split (leakage-free)</strong>
+                </td>
+                <td className="num">
+                  <strong>{f3(sci.odor_prediction.scaffold_split.auroc)}</strong>
+                </td>
+                <td className="num">
+                  <strong>{f3(sci.odor_prediction.scaffold_split.auprc)}</strong>
+                </td>
+                <td className="num">
+                  <strong>{f3(sci.odor_prediction.scaffold_split.macro_f1)}</strong>
+                </td>
+                <td className="num">
+                  <strong>{(sci.odor_prediction.scaffold_split.top3_hit_rate * 100).toFixed(1)}%</strong>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+
+          <h2>2. Multi-task shared representation vs. single-task OR models (Random vs. Scaffold)</h2>
+          <p>
+            Evaluated on {sci.receptor_prediction.n_molecules} M2OR ligands across{" "}
+            {sci.receptor_prediction.scaffold_split.n_receptors_scored} human ORs, refitting SVD shared representations and bit
+            filters strictly inside every outer training fold:
+          </p>
+          <table className="data">
+            <thead>
+              <tr>
+                <th>Model architecture</th>
+                <th className="num">Random AUROC</th>
+                <th className="num">Murcko Scaffold AUROC</th>
+                <th className="num">Scaffold AUPRC</th>
+                <th className="num">Scaffold Macro-F1</th>
+                <th className="num">Wilcoxon P (scaffold)</th>
+              </tr>
+            </thead>
+            <tbody>
+              {sci.receptor_prediction.scaffold_split.models.map((m) => {
+                const rm = sci.receptor_prediction.random_split.models.find((x) => x.id === m.id);
+                return (
+                  <tr key={m.id}>
+                    <td>{m.label}</td>
+                    <td className="num">{rm ? f3(rm.auroc) : "–"}</td>
+                    <td className="num">
+                      <strong>{f3(m.auroc)}</strong>
+                    </td>
+                    <td className="num">{f3(m.auprc)}</td>
+                    <td className="num">{f3(m.macro_f1)}</td>
+                    <td className="num mono tiny">{m.p_two_sided != null ? m.p_two_sided.toExponential(2) : "ref"}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+
+          <h2>3–5. Generalization by Applicability Domain, Genotypes &amp; Mixture Antagonism</h2>
+          <table className="data">
+            <thead>
+              <tr>
+                <th>Applicability domain regime (held-out scaffolds)</th>
+                <th className="num">Molecules</th>
+                <th className="num">Mean max Tanimoto</th>
+                <th className="num">Top-3 odor hit rate</th>
+                <th className="num">90% Conformal coverage</th>
+              </tr>
+            </thead>
+            <tbody>
+              {sci.generalization_by_domain.map((g) => (
+                <tr key={g.regime}>
+                  <td>
+                    <strong style={{ textTransform: "capitalize" }}>{g.regime.replace(/_/g, " ")}</strong>
+                  </td>
+                  <td className="num">{g.n_molecules.toLocaleString()}</td>
+                  <td className="num">{f3(g.mean_max_tanimoto)}</td>
+                  <td className="num">{(g.top3_hit_rate * 100).toFixed(1)}%</td>
+                  <td className="num">{(g.conformal_90_coverage * 100).toFixed(1)}%</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <ul>
+            <li>
+              <strong>Individual genetic variation ({sci.genotype_variation.n_haplotypes} haplotypes across {sci.genotype_variation.n_loci} loci):</strong>{" "}
+              Spearman ρ = <strong>{sci.genotype_variation.spearman_rho.toFixed(3)}</strong> (two-sided P ={" "}
+              <span className="mono">{sci.genotype_variation.p_two_sided.toExponential(2)}</span>,{" "}
+              {sci.genotype_variation.directional_concordance} directional concordance).
+            </li>
+            <li>
+              <strong>Non-additive mixture antagonism ({sci.mixture_interactions.benchmark}):</strong> competitive binding RMSE{" "}
+              <strong>{sci.mixture_interactions.competitive_binding_rmse.toFixed(3)}</strong> vs. naive additive null RMSE{" "}
+              <strong>{sci.mixture_interactions.additive_null_rmse.toFixed(3)}</strong> (
+              <strong>{sci.mixture_interactions.rmse_reduction_pct}%</strong> error reduction).
+            </li>
+          </ul>
+        </>
+      )}
+
+      <h2>Nested-CV hyperparameter selection benchmark (9 classifier families)</h2>
       <p>
         The site ships one predictor per receptor and has to say honestly how good it is. That means answering two
         different questions. <em>How good is this model?</em> is answered by cross-validation. <em>How good is the

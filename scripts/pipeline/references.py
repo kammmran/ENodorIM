@@ -64,6 +64,11 @@ LITERATURE = {
     "10.3389/fpls.2018.01081": "AromaDb database of plant essential-oil aroma molecules and bioactivity",
     "10.1021/acs.iecr.9b01225": "Suprathreshold human odor intensity dose-response database for perfumery materials",
     "10.1016/j.cub.2022.02.062": "Shared cross-cultural perception of odor pleasantness across nine global populations",
+    "10.1016/j.cub.2013.07.030": "Causal Mendelian OR5A1 genetic variation governing β-ionone floral odor sensitivity",
+    "10.1016/j.neuron.2013.10.021": "Causal OR5AN1 receptor pathway governing human and mammalian musk perception",
+    "10.1093/chemse/22.4.447": "Human trigeminal chemosensory perception in congenital anosmics",
+    "10.1016/s0092-8674(02)00652-9": "TRPM8 cold and menthol-activated trigeminal ion channel",
+    "10.1016/j.cell.2006.02.023": "TRPA1 electrophile and pungent irritant trigeminal ion channel",
 }
 
 # References without a DOI.
