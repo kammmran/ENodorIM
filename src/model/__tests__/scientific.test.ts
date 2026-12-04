@@ -22,13 +22,18 @@ const order = receptors.map((r) => r.gene);
 const stim = (id: string) => stimulusFromData(odorants.find((o) => o.id === id)!, pairs.find((p) => p.odorant === id));
 
 describe("expanded experimental datasets & 2026 cryo-EM structures", () => {
-  it("ships 24 odorants with nasal transport physics and 13 experimental OR cryo-EM structures", () => {
-    expect(odorants.length).toBe(24);
+  it("ships 42 odorants with nasal transport physics, pre-rendered SVGs, and 13 experimental OR cryo-EM structures", () => {
+    expect(odorants.length).toBe(42);
     for (const o of odorants) {
       expect(o.physics).toBeTruthy();
       expect(Number.isFinite(o.physics!.log_kam)).toBe(true);
       expect(["measured", "predicted"]).toContain(o.physics!.kam_provenance);
+      expect(o.svg?.startsWith("<svg")).toBe(true);
     }
+    const furaneol = odorants.find((o) => o.id === "furaneol")!;
+    expect(furaneol.descriptors.length).toBeGreaterThan(0);
+    const andro = odorants.find((o) => o.id === "androstenone")!;
+    expect(andro.descriptors.some((d) => d.source === "keller_2012")).toBe(true);
     expect(structures.length).toBeGreaterThanOrEqual(13);
     const s9 = structures.find((s) => s.pdb === "9LE0")!;
     expect(s9).toBeTruthy();

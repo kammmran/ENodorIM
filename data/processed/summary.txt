@@ -538,6 +538,153 @@ acetophenone  [KWOLFJPFCHCOCG-UHFFFAOYSA-N]
    claim OR5P3: CONFIRMED agonist
    variant alleles of claimed receptors: OR2W1_D296N=agonist
 
+furaneol  [INAXVXBDKKUCGI-UHFFFAOYSA-N]
+   tested on 385 receptors, 1 agonists
+     + OR5M3     ec50                EC50 135 µM                        10.1021/acs.jafc.1c03314
+   claim OR5M3: CONFIRMED agonist
+   variant alleles of claimed receptors: OR5M3_N3Y_A156T=non_agonist
+
+sotolone  [UNYNVICDCJHOPO-UHFFFAOYSA-N]
+   tested on 386 receptors, 1 agonists
+     + OR8D1     ec50                EC50 11.1 µM                       10.1021/acs.jafc.1c03314; 10.1038/sdata.2015.2; 10.1093/chem
+   claim OR8D1: CONFIRMED agonist
+   variant alleles of claimed receptors: OR8D1_L194P=non_agonist; OR8D1_C127G_ L194P=non_agonist
+
+2,3,5-trimethylpyrazine  [IAEGWXHKWJGQAZ-UHFFFAOYSA-N]
+   tested on 385 receptors, 1 agonists
+     + OR5K1     ec50                EC50 139 µM                        10.1096/fj.202100224r
+   claim OR5K1: CONFIRMED agonist
+   variant alleles of claimed receptors: OR5K1_F62L=agonist EC50 376 µM
+
+3-mercaptohexyl acetate  [JUCARGIKESIVLB-UHFFFAOYSA-N]
+   tested on 385 receptors, 2 agonists
+     + OR1A1     ec50                EC50 380 µM                        10.1016/j.foodchem.2021.131680; 10.1093/chemse/bjw117
+     + OR2W1     ec50                EC50 71.9 µM                       10.1016/j.foodchem.2021.131680; 10.1093/chemse/bjw117
+   claim OR2M3: in data but non_agonist
+
+p-anisaldehyde  [ZRSNZINYAWTAHE-UHFFFAOYSA-N]
+   tested on 378 receptors, 9 agonists, 1 inconclusive
+     + OR10A6    ec50                EC50 136 µM                        10.1371/journal.pone.0267356
+     + OR1A1     ec50                EC50 > 1e+03 µM                    10.1093/chemse/bjw117; 10.1371/journal.pone.0267356
+     + OR2J2     ec50                EC50 64 µM                         10.1371/journal.pone.0267356
+     + OR2J3     ec50                EC50 > 1e+03 µM                    10.1371/journal.pone.0267356
+     + OR2W1     ec50                EC50 236 µM                        10.1016/j.foodchem.2021.131680; 10.1093/chemse/bjw117; 10.13
+     + OR5K1     ec50                EC50 > 1e+03 µM                    10.1096/fj.202100224r; 10.1371/journal.pone.0267356
+     + OR5P3     ec50                EC50 69 µM                         10.1371/journal.pone.0267356
+     + OR6P1     ec50                EC50 100 µM (±0.5 log, rounded)    10.1038/sdata.2015.2
+     + OR8B3     ec50                EC50 132 µM                        10.1371/journal.pone.0267356
+
+2-acetylnaphthalene  [XSAYZAUNJMRRIR-UHFFFAOYSA-N]
+   tested on 378 receptors, 8 agonists
+     + OR10A6    ec50                EC50 32 µM                         10.1371/journal.pone.0267356
+     + OR1A1     ec50                EC50 148 µM                        10.1371/journal.pone.0267356
+     + OR1D2     ec50                EC50 > 1e+03 µM                    10.1371/journal.pone.0267356
+     + OR2J2     ec50                EC50 34 µM                         10.1371/journal.pone.0267356
+     + OR2W1     ec50                EC50 681 µM                        10.1371/journal.pone.0267356
+     + OR5P3     ec50                EC50 83 µM                         10.1371/journal.pone.0267356
+     + OR8B3     ec50                EC50 104 µM                        10.1371/journal.pone.0267356
+     + OR8H1     ec50                EC50 > 1e+03 µM                    10.1371/journal.pone.0267356
+
+butyric acid  [FERIUCNNQQJTOY-UHFFFAOYSA-N]
+   tested on 303 receptors, 11 agonists, 3 inconclusive
+     + OR10J3    primaryScreening                                       10.1038/sdata.2015.2
+     + OR1F12P   primaryScreening                                       10.1038/sdata.2015.2
+     + OR1S1     primaryScreening                                       10.1038/sdata.2015.2
+     + OR2L2     secondaryScreening                                     10.1038/sdata.2015.2
+     + OR2T1     ec50                EC50 100 µM                        10.1038/sdata.2015.2
+     + OR51D1    ec50                EC50 100 µM (±0.5 log, rounded)    10.1021/acs.jafc.5b01884; 10.1038/sdata.2015.2
+     + OR51I2    ec50                EC50 316 µM                        10.1021/acs.jafc.5b01884; 10.1038/sdata.2015.2; 10.1093/chem
+     + OR51S1    secondaryScreening                                     10.1021/acs.jafc.5b01884; 10.1038/sdata.2015.2
+     + OR52H1    secondaryScreening                                     10.1021/acs.jafc.5b01884; 10.1038/sdata.2015.2
+     + OR5AL1    ec50                EC50 10 µM (±0.5 log, rounded)     10.1038/sdata.2015.2
+     + OR5AS1    secondaryScreening                                     10.1038/sdata.2015.2
+   claim OR51E1: in data but inconclusive
+   variant alleles of claimed receptors: OR51E1_S11N=non_agonist
+
+diacetyl (2,3-butanedione)  [QSJXEFYPDANLFS-UHFFFAOYSA-N]
+   tested on 300 receptors, 2 agonists, 3 inconclusive
+     + OR51B6    secondaryScreening                                     10.1021/acs.jafc.5b01884; 10.1038/sdata.2015.2
+     + OR52J3    primaryScreening                                       10.1021/acs.jafc.5b01884
+
+α-terpineol  [WUOACPNHFRMFPN-UHFFFAOYSA-N]
+   other stereo form in M2OR: WUOACPNHFRMFPN-SECBINFHSA-N  tested on 3, agonists: none
+   tested on 284 receptors, 9 agonists, 1 inconclusive
+     + OR10A5    primaryScreening                                       10.1038/sdata.2015.2
+     + OR2W1     ec50                EC50 355 µM                        10.1016/j.foodchem.2021.131680; 10.1038/sdata.2015.2; 10.109
+     + OR4F4     primaryScreening                                       10.1038/sdata.2015.2
+     + OR51B6    primaryScreening                                       10.1038/sdata.2015.2
+     + OR51I1    primaryScreening                                       10.1038/sdata.2015.2
+     + OR52N5    primaryScreening                                       10.1038/sdata.2015.2
+     + OR5P3     secondaryScreening                                     10.1038/sdata.2015.2
+     + OR6X1     primaryScreening                                       10.1038/sdata.2015.2
+     + OR8B2     primaryScreening                                       10.1038/sdata.2015.2
+
+1,8-cineole (eucalyptol)  [WEEGYLXZBRQIMU-UHFFFAOYSA-N]
+   tested on 284 receptors, 3 agonists
+     + OR10G7    primaryScreening                                       10.1038/sdata.2015.2
+     + OR10J3    primaryScreening                                       10.1038/sdata.2015.2
+     + OR2W1     ec50                EC50 361 µM                        10.1016/j.foodchem.2021.131680; 10.1038/sdata.2015.2; 10.109
+
+pentadecalactone  [FKUPPRZPSYCDRS-UHFFFAOYSA-N]
+   tested on 284 receptors, 2 agonists
+     + OR5A2     ec50                EC50 43.7 µM                       10.1038/sdata.2015.2; 10.1093/chemse/bjaa007
+     + OR5AN1    ec50                EC50 41.7 µM                       10.1038/sdata.2015.2; 10.1093/chemse/bjaa007; 10.1093/chemse
+   claim OR5AN1: CONFIRMED agonist
+
+musk ketone  [WXCMHFPAUCOJIG-UHFFFAOYSA-N]
+   tested on 394 receptors, 2 agonists
+     + OR5A2     ec50                EC50 107 µM                        10.1093/chemse/bjaa007; 10.1523/jneurosci.3259-15.2016
+     + OR5AN1    ec50                EC50 0.288 µM                      10.1093/chemse/bjaa007; 10.1093/chemse/bju073; 10.1523/jneur
+   claim OR5AN1: CONFIRMED agonist
+
+methyl salicylate  [OSWPMRLSEDHDFF-UHFFFAOYSA-N]
+   tested on 283 receptors, 2 agonists
+     + OR10G7    primaryScreening                                       10.1038/sdata.2015.2
+     + OR5P3     secondaryScreening                                     10.1038/sdata.2015.2
+
+androstadienone  [HNDHDMOSWUAEAW-VMXHOPILSA-N]
+   tested on 283 receptors, 11 agonists, 1 inconclusive
+     + OR10G7    primaryScreening                                       10.1038/sdata.2015.2
+     + OR11A1    primaryScreening                                       10.1038/sdata.2015.2
+     + OR1L8     primaryScreening                                       10.1038/sdata.2015.2
+     + OR2A12    primaryScreening                                       10.1038/sdata.2015.2
+     + OR2A14    primaryScreening                                       10.1038/sdata.2015.2
+     + OR2F1     primaryScreening                                       10.1038/sdata.2015.2
+     + OR2H2     primaryScreening                                       10.1038/sdata.2015.2
+     + OR3A2     primaryScreening                                       10.1038/sdata.2015.2
+     + OR5K1     primaryScreening                                       10.1038/sdata.2015.2
+     + OR5V1     primaryScreening                                       10.1038/sdata.2015.2
+     + OR7D4     ec50                EC50 2.9 µM                        10.1038/nature06162; 10.1038/sdata.2015.2
+   claim OR7D4: CONFIRMED agonist
+   variant alleles of claimed receptors: OR7D4_T133M=agonist EC50 8.89 µM; OR7D4_R88W=agonist EC50 10 µM; OR7D4_S84N=agonist EC50 0.52 µM; OR7D4_R88W_T133M=non_agonist; OR7D4_P79L=non_agonist
+
+creosol  [PETRWTHZSKVLRE-UHFFFAOYSA-N]
+   tested on 282 receptors, 5 agonists, 2 inconclusive
+     + OR10G7    ec50                EC50 1 µM (±0.5 log, rounded)      10.1038/sdata.2015.2
+     + OR2M7     primaryScreening                                       10.1038/sdata.2015.2
+     + OR4F4     primaryScreening                                       10.1038/sdata.2015.2
+     + OR4F5     primaryScreening                                       10.1038/sdata.2015.2
+     + OR52N1    primaryScreening                                       10.1038/sdata.2015.2
+   claim OR10G4: only variant alleles tested: A9V_M134V_V195E_R235G_K295Q=agonist
+   variant alleles of claimed receptors: OR10G4_A9V_M134V_V195E_R235G_K295Q=agonist EC50 1 µM (±0.5 log, rounded)
+
+allyl phenylacetate  [ZCDYAMJXVAUTIM-UHFFFAOYSA-N]
+   tested on 385 receptors, 3 agonists
+     + OR1A1     ec50                EC50 45.3 µM                       10.1093/chemse/bjw117; 10.1126/scisignal.2000016; 10.14440/j
+     + OR2W1     ec50                EC50 27 µM                         10.1093/chemse/bjw117; 10.1126/scisignal.2000016; 10.14440/j
+     + OR51L1    ec50                EC50 0.1 µM                        10.1038/sdata.2015.2; 10.1126/scisignal.2000016; 10.14440/jb
+
+diallyl sulfide  [UBJVUCKUDDKUJF-UHFFFAOYSA-N]
+   tested on 283 receptors, 2 agonists
+     + OR2W1     primaryScreening                                       10.1038/sdata.2015.2
+     + OR51E1    primaryScreening                                       10.1038/sdata.2015.2
+
+butyl acetate  [DKPFZGUDAPQIHT-UHFFFAOYSA-N]
+   tested on 284 receptors, 3 agonists
+     + OR1S1     primaryScreening                                       10.1038/sdata.2015.2
+     + OR2W1     ec50                EC50 > 1e+03 µM                    10.1016/j.foodchem.2021.131680; 10.1038/sdata.2015.2; 10.109
+     + OR51S1    primaryScreening                                       10.1038/sdata.2015.2
+
 ------------------------------------------------------------------------------
 MOST BROADLY TUNED (reference allele, >= 20 molecules tested)
 ------------------------------------------------------------------------------
@@ -559,15 +706,17 @@ MOST BROADLY TUNED (reference allele, >= 20 molecules tested)
 ------------------------------------------------------------------------------
 REFERENCES
 ------------------------------------------------------------------------------
-81 references; unresolved DOIs: 0 []
+88 references; unresolved DOIs: 0 []
    10.1007/s10822-014-9747-x           Mobley & Guthrie       2014  FreeSolv: a database of experimental and calculated hydration free ene
    10.1016/j.cell.2025.12.017          Wang et al.            2026  Structural decoding of reversible covalent linkage of odorants in huma
    10.1016/j.cell.2025.12.018          Han et al.             2026  Mechanistic insights into fatty acid odor detection mediated by class 
    10.1016/j.cub.2020.04.086           Pfister et al.         2020  Odorant Receptor Inhibition Is Fundamental to Odor Encoding
+   10.1016/j.cub.2022.02.062           Arshamian et al.       2022  The perception of odor pleasantness is shared across cultures
    10.1016/j.neuron.2006.10.019        Oka et al.             2006  Odorant Receptor Map in the Mouse Olfactory Bulb: In Vivo Sensitivity 
    10.1016/j.neuron.2010.04.009        Olsen et al.           2010  Divisive Normalization in Olfactory Population Codes
    10.1016/j.neuron.2015.06.019        Banerjee et al.        2015  An Interglomerular Circuit Gates Glomerular Output and Implements Gain
    10.1016/s0092-8674(94)90562-2       Chess et al.           1994  Allelic inactivation regulates olfactory receptor gene expression
+   10.1021/acs.iecr.9b01225            Wakayama et al.        2019  Method for Predicting Odor Intensity of Perfumery Raw Materials Using 
    10.1021/bi015916c                   Briand et al.          2002  Evidence of an Odorant-Binding Protein in the Human Olfactory Mucus:  
    10.1038/nature06162                 Keller et al.          2007  Genetic variation in a human odorant receptor alters odour perception
    10.1038/nn.3598                     Mainland et al.        2014  The missense of smell: functional variability in the human odorant rec
@@ -600,6 +749,7 @@ REFERENCES
    10.1126/science.abg3067             Orecchioni et al.      2022  Olfactory receptor 2 in vascular macrophages drives atherosclerosis by
    10.1126/science.ade4401             Lee et al.             2023  A principal odor map unifies diverse tasks in olfactory perception
    10.1152/jn.00910.2012               Connelly et al.        2013  Spontaneous and sensory-evoked activity in mouse olfactory sensory neu
+   10.1186/1471-2202-13-122            Keller et al.          2012  An olfactory demography of a diverse metropolitan population
    10.1186/2044-7248-1-22              Eriksson et al.        2012  A genetic variant near olfactory receptor genes influences cilantro pr
    10.1186/s12868-016-0287-2           Keller & Vosshall      2016  Olfactory perception of chemically diverse molecules
    10.1371/journal.pbio.0050284        Menashe et al.         2007  Genetic Elucidation of Human Hyperosmia to Isovaleric Acid
@@ -608,11 +758,15 @@ REFERENCES
    10.1523/jneurosci.3100-05.2006      Spors et al.           2006  Temporal Dynamics and Latency Patterns of Receptor Neuron Input to the
    10.1523/jneurosci.3736-13.2014      Scott et al.           2014  Tuning to Odor Solubility and Sorption Pattern in Olfactory Epithelial
    10.18632/oncotarget.16977           Martinez et al.        2017  Different patterns of age-related central olfactory decline in men and
+   10.3389/fpls.2018.01081             Kumar et al.           2018  AromaDb: A Database of Medicinal and Aromatic Plant’s Aroma Molecules 
    10.7554/elife.34958                 Reddy et al.           2018  Antagonism in olfactory receptor neurons and its implications for the 
    10.7554/elife.47177                 Zhou et al.            2019  Characterizing functional pathways of the human olfactory system
    10.7554/elife.80470                 Burton et al.          2022  Mapping odorant sensitivities reveals a sparse but structured represen
    https://openreview.net/forum?id=q9VherQJd8_ Hladiš et al.          2023  Matching receptor to odorant with protein language and graph neural ne
    https://github.com/BioMachineLearning/openpom BioMachineLearning     2023  OpenPOM: open-source Principal Odor Map
+   https://github.com/pyrfume/pyrfume-data/tree/main/arctander_1960 S. Arctander           1960  Perfume and Flavor Chemicals (Aroma Chemicals)
+   https://www.flavornet.org/          T. Acree & H. Arn      2004  Flavornet and human odor space (GC-Olfactometry)
+   https://github.com/pyrfume/pyrfume-data/tree/main/goodscents W. Luebke / Pyrfume    2022  Organoleptic odor descriptors for aromachemicals
 
 GENOTYPE CASES (alleles compared within one paper)
    OR7D4 × androstenone [10.1038/nature06162]: RT: agonist EC50 12 µM; WM: non_agonist (tested to 30 µM)
@@ -622,8 +776,8 @@ GENOTYPE CASES (alleles compared within one paper)
 PREDICTION INDEX (Phase 2 nearest-neighbour baseline)
    hold-one-out over 142 molecules with enough ground truth: top-ranked prediction correct 62% of the time (n = 138); precision 0.48, recall 0.13 at score >= 0.5
    receptor reference set: 654 molecules, 1306 measured agonist pairs (median 4 receptors tested per molecule)
-   descriptor reference set: 3522 molecules with expert odor labels
-   fingerprints: 1044 KiB (2048-bit Morgan, radius 2, chirality on)
+   descriptor reference set: 7135 molecules with expert odor labels
+   fingerprints: 1947 KiB (2048-bit Morgan, radius 2, chirality on)
 
 LEARNED MODEL (per-receptor logistic regression)
    trained 31 per-receptor models (5-fold stratified cross-validation per receptor, identical folds for both methods)

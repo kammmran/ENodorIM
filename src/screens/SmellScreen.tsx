@@ -14,6 +14,7 @@ import { formatConc } from "../model/activation";
 import { EVIDENCE_LABEL } from "../model/evidence";
 import { SCORE_THRESHOLD, type IndexMolecule } from "../model/predict";
 import { simulate } from "../model/simulation";
+import { formatPpm } from "../model/sorption";
 import { genotypeCasesFor } from "../model/stimulus";
 import { useStimulus } from "../data/useOdorant";
 import { go } from "../state/router";
@@ -32,6 +33,16 @@ const LazyInlineSimulation = lazy(() =>
 );
 
 const KELLER_DOI = "10.1186/s12868-016-0287-2";
+const KELLER_2012_DOI = "10.1186/1471-2202-13-122";
+
+const ATLAS_LABELS: Record<string, string> = {
+  leffingwell: "Leffingwell",
+  goodscents: "GoodScents",
+  arctander_1960: "Arctander 1960",
+  flavornet: "Flavornet",
+  aromadb: "AromaDB",
+  sigma_2014: "Sigma F&F",
+};
 
 const LITERATURE_SMELL: Record<string, { words: string[]; source: string; doi?: string }> = {
   androstenone: {
@@ -66,11 +77,27 @@ type Status =
   | { kind: "error"; message: string }
   | { kind: "ready" };
 
-function topSmellWords(o: Odorant, max = 5): string[] {
-  const leff = o.descriptors.find((d): d is LeffingwellDescriptors => d.source === "leffingwell");
-  if (leff && leff.labels.length) return leff.labels.slice(0, max);
-  const keller = o.descriptors.find((d): d is KellerDescriptors => d.source === "keller_2016");
-  if (keller) return Object.keys(keller.descriptors).slice(0, max);
+function topSmellWords(o: Odorant, max = 6): string[] {
+  const counts = new Map<string, number>();
+  const rank = new Map<string, number>();
+  for (const d of o.descriptors) {
+    if ("labels" in d) {
+      d.labels.forEach((w, idx) => {
+        const k = w.toLowerCase();
+        counts.set(k, (counts.get(k) ?? 0) + 1);
+        if (!rank.has(k)) rank.set(k, idx);
+      });
+    }
+  }
+  if (counts.size > 0) {
+    return [...counts.keys()]
+      .sort((a, b) => (counts.get(b)! - counts.get(a)!) || (rank.get(a)! - rank.get(b)!))
+      .slice(0, max);
+  }
+  const keller =
+    o.descriptors.find((d): d is KellerDescriptors => d.source === "keller_2016") ??
+    o.descriptors.find((d): d is KellerDescriptors => d.source === "keller_2012");
+  if (keller && Object.keys(keller.descriptors).length) return Object.keys(keller.descriptors).slice(0, max);
   const drav = o.descriptors.find((d): d is DravnieksDescriptors => d.source === "dravnieks_1985");
   if (drav) return Object.keys(drav.applicability).map((w) => w.toLowerCase()).slice(0, max);
   const lit = LITERATURE_SMELL[o.id];
@@ -106,6 +133,7 @@ export function SmellScreen({ initialMode = "catalog" }: { initialMode?: "catalo
   const [status, setStatus] = useState<Status>({ kind: drawn?.prediction ? "ready" : "idle" });
   const [libQuery, setLibQuery] = useState("");
   const [libHits, setLibHits] = useState<IndexMolecule[]>([]);
+  const [atlasMolCount, setAtlasMolCount] = useState<number>(7135);
   const [showSimDrawer, setShowSimDrawer] = useState(false);
 
   const bundleRef = useRef<PredictBundle | null>(null);
@@ -125,13 +153,14 @@ export function SmellScreen({ initialMode = "catalog" }: { initialMode?: "catalo
       try {
         setStatus({
           kind: "loading",
-          what: bundleRef.current ? "Computing smell & receptor profile" : "Loading 3,522-molecule smell index",
+          what: bundleRef.current ? "Computing smell & receptor profile" : "Loading 6-atlas smell library (7,135 molecules)",
         });
         const [rd, bundle] = await Promise.all([
           loadRDKit(),
           bundleRef.current ? Promise.resolve(bundleRef.current) : loadPredictBundle(),
         ]);
         bundleRef.current = bundle;
+        setAtlasMolCount(bundle.index.descriptors.count);
         const parsed = parseMolecule(rd, trimmed, bundle.index.fingerprint.js_options);
         if (!parsed) {
           setPrediction(null);
@@ -172,7 +201,10 @@ export function SmellScreen({ initialMode = "catalog" }: { initialMode?: "catalo
     const load = async () => {
       const b = bundleRef.current ?? (await loadPredictBundle());
       bundleRef.current = b;
-      if (!cancelled) setLibHits(searchDescriptorLibrary(b, libQuery, 12));
+      if (!cancelled) {
+        setAtlasMolCount(b.index.descriptors.count);
+        setLibHits(searchDescriptorLibrary(b, libQuery, 12));
+      }
     };
     void load();
     return () => {
@@ -221,10 +253,15 @@ export function SmellScreen({ initialMode = "catalog" }: { initialMode?: "catalo
     go("/simulate");
   };
 
-  // Catalog sensory descriptors
-  const leff = catalogOdorant.descriptors.find((d): d is LeffingwellDescriptors => d.source === "leffingwell");
-  const keller = catalogOdorant.descriptors.find((d): d is KellerDescriptors => d.source === "keller_2016");
+  // Catalog sensory descriptors across all atlases & human panels
+  const catalogAtlases = catalogOdorant.descriptors.filter(
+    (d): d is LeffingwellDescriptors => "labels" in d,
+  );
+  const keller =
+    catalogOdorant.descriptors.find((d): d is KellerDescriptors => d.source === "keller_2016") ??
+    catalogOdorant.descriptors.find((d): d is KellerDescriptors => d.source === "keller_2012");
   const drav = catalogOdorant.descriptors.find((d): d is DravnieksDescriptors => d.source === "dravnieks_1985");
+  const phys = catalogOdorant.physics ?? null;
   const cases = sourceMode === "catalog" ? genotypeCasesFor(catalogOdorant.id, data.genotypeCases) : [];
 
   // Custom predicted receptors
@@ -301,7 +338,7 @@ export function SmellScreen({ initialMode = "catalog" }: { initialMode?: "catalo
                 })}
                 {filteredCatalog.length === 0 && (
                   <p className="small muted" style={{ gridColumn: "1 / -1", padding: "8px 2px" }}>
-                    No catalog molecule matches "{catalogFilter}". Switch to{" "}
+                    No catalog molecule matches "{catalogFilter}".{" "}
                     <button
                       type="button"
                       className="linklike"
@@ -311,9 +348,8 @@ export function SmellScreen({ initialMode = "catalog" }: { initialMode?: "catalo
                         setLibQuery(catalogFilter);
                       }}
                     >
-                      Draw or custom SMILES
-                    </button>{" "}
-                    to search 3,522 fragrance molecules.
+                      Search {atlasMolCount.toLocaleString()} fragrance molecules →
+                    </button>
                   </p>
                 )}
               </div>
@@ -327,7 +363,7 @@ export function SmellScreen({ initialMode = "catalog" }: { initialMode?: "catalo
                   options={[
                     { value: "draw", label: "Draw 2D" },
                     { value: "smiles", label: "Paste SMILES" },
-                    { value: "search", label: "Search 3,522" },
+                    { value: "search", label: `Search ${atlasMolCount.toLocaleString()}` },
                   ]}
                   onChange={setCustomTab}
                 />
@@ -387,7 +423,9 @@ export function SmellScreen({ initialMode = "catalog" }: { initialMode?: "catalo
               {customTab === "search" && (
                 <div>
                   <div className="field" style={{ marginBottom: 8 }}>
-                    <label htmlFor="lib-search">Search 3,522 fragrance molecules by name or smell</label>
+                    <label htmlFor="lib-search">
+                      Search {atlasMolCount.toLocaleString()} odor-profiled molecules by name or smell
+                    </label>
                     <input
                       id="lib-search"
                       type="search"
@@ -479,10 +517,11 @@ export function SmellScreen({ initialMode = "catalog" }: { initialMode?: "catalo
                       Experimental receptor ligand (no open odor-panel descriptor words in Pyrfume).
                     </p>
                   )}
-                  {leff ? (
+                  {catalogAtlases.length > 0 ? (
                     <div className="source-line" style={{ marginTop: 8 }}>
-                      Expert fragrance profile — Leffingwell PMP 2001 via Pyrfume
-                      {leff.match !== "exact" && " (racemic/constitution match)"}
+                      Consensus across{" "}
+                      <strong>{catalogAtlases.map((a) => ATLAS_LABELS[a.source] ?? a.source).join(" · ")}</strong>
+                      {catalogAtlases.every((a) => a.match !== "exact") && " (racemic/constitution match)"}
                     </div>
                   ) : LITERATURE_SMELL[catalogOdorant.id] ? (
                     <div className="source-line" style={{ marginTop: 8 }}>
@@ -497,7 +536,49 @@ export function SmellScreen({ initialMode = "catalog" }: { initialMode?: "catalo
                   ) : null}
                 </div>
 
-                {/* Human psychophysical ratings (Keller 2016 & Dravnieks 1985) */}
+                {/* Human Odor Threshold, Intensity, Cross-Cultural Pleasantness & Volatility */}
+                {phys && (phys.odt_ppm != null || phys.wakayama_imax != null || phys.arshamian_pleasantness != null || phys.bp_c != null) && (
+                  <div className="smell-facts-strip">
+                    {phys.odt_ppm != null && (
+                      <div className="smell-fact">
+                        <span className="eyebrow">Human threshold (air)</span>
+                        <strong>{formatPpm(phys.odt_ppm)}</strong>
+                        <span className="tiny muted">
+                          Abraham 2012 {phys.odt_doi && <Cite doi={phys.odt_doi} />}
+                        </span>
+                      </div>
+                    )}
+                    {phys.wakayama_imax != null && (
+                      <div className="smell-fact">
+                        <span className="eyebrow">Max intensity (Imax)</span>
+                        <strong>{phys.wakayama_imax.toFixed(0)} / 100</strong>
+                        <span className="tiny muted">
+                          Wakayama 2019 <Cite doi="10.1021/acs.iecr.9b01225" />
+                        </span>
+                      </div>
+                    )}
+                    {phys.arshamian_pleasantness != null && (
+                      <div className="smell-fact">
+                        <span className="eyebrow">9-culture pleasantness</span>
+                        <strong>{phys.arshamian_pleasantness.toFixed(0)} / 100</strong>
+                        <span className="tiny muted">
+                          Arshamian 2022 <Cite doi="10.1016/j.cub.2022.02.062" />
+                        </span>
+                      </div>
+                    )}
+                    {phys.bp_c != null && (
+                      <div className="smell-fact">
+                        <span className="eyebrow">Volatility (bp)</span>
+                        <strong>{phys.bp_c.toFixed(0)} °C</strong>
+                        <span className="tiny muted">
+                          {phys.sorption_zone}
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {/* Human psychophysical ratings (Keller 2016 / Keller 2012 & Dravnieks 1985) */}
                 {(keller || drav) && (
                   <div className="smell-metrics-grid">
                     {keller && (
@@ -509,15 +590,17 @@ export function SmellScreen({ initialMode = "catalog" }: { initialMode?: "catalo
                           {[
                             ["Pleasantness", keller.pleasantness],
                             ["Intensity", keller.intensity],
-                          ].map(([label, val]) => (
-                            <div className="row" key={label as string}>
-                              <span>{label}</span>
-                              <span className="bar">
-                                <span style={{ width: `${val ?? 0}%`, background: "var(--accent)" }} />
-                              </span>
-                              <span className="num">{val === null ? "–" : `${(val as number).toFixed(0)}/100`}</span>
-                            </div>
-                          ))}
+                          ]
+                            .filter(([, val]) => val !== null)
+                            .map(([label, val]) => (
+                              <div className="row" key={label as string}>
+                                <span>{label}</span>
+                                <span className="bar">
+                                  <span style={{ width: `${val ?? 0}%`, background: "var(--accent)" }} />
+                                </span>
+                                <span className="num">{`${(val as number).toFixed(0)}/100`}</span>
+                              </div>
+                            ))}
                           {Object.entries(keller.descriptors)
                             .slice(0, 5)
                             .map(([word, d]) => (
@@ -531,7 +614,15 @@ export function SmellScreen({ initialMode = "catalog" }: { initialMode?: "catalo
                             ))}
                         </div>
                         <div className="source-line" style={{ marginTop: 6 }}>
-                          Keller &amp; Vosshall 2016 (<Cite doi={KELLER_DOI} />)
+                          {keller.source === "keller_2012" ? (
+                            <>
+                              Keller et al. 2012 (<Cite doi={KELLER_2012_DOI} />)
+                            </>
+                          ) : (
+                            <>
+                              Keller &amp; Vosshall 2016 (<Cite doi={KELLER_DOI} />)
+                            </>
+                          )}
                         </div>
                       </div>
                     )}
@@ -726,7 +817,11 @@ export function SmellScreen({ initialMode = "catalog" }: { initialMode?: "catalo
                           ))}
                         </div>
                         <div className="source-line" style={{ marginTop: 8 }}>
-                          Exact match in Leffingwell PMP 2001 fragrance database (<strong>{prediction.exactDescriptorMatch.name}</strong>)
+                          Exact match in{" "}
+                          <strong>
+                            {prediction.exactDescriptorMatch.sources.map((s) => ATLAS_LABELS[s] ?? s).join(" · ")}
+                          </strong>{" "}
+                          ({prediction.exactDescriptorMatch.name})
                         </div>
                       </div>
                     )}
@@ -766,12 +861,13 @@ export function SmellScreen({ initialMode = "catalog" }: { initialMode?: "catalo
                           </div>
                           <div className="source-line" style={{ marginTop: 8 }}>
                             Tanimoto similarity-weighted odor profile across the {prediction.descriptorNeighbours.length} closest
-                            molecules in the 3,522-molecule Leffingwell odor atlas (2048-bit Morgan fingerprints, chirality-aware).
+                            molecules in the {atlasMolCount.toLocaleString()}-molecule 6-atlas odor library (Leffingwell, GoodScents,
+                            Arctander 1960, Flavornet, AromaDB, Sigma).
                           </div>
                         </>
                       ) : (
                         <p className="small muted">
-                          No close structural neighbour in the 3,522-molecule fragrance database to infer odor descriptors.
+                          No close structural neighbour in the {atlasMolCount.toLocaleString()}-molecule odor library to infer odor descriptors.
                         </p>
                       )}
                     </div>

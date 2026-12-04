@@ -39,11 +39,13 @@ def test_processed_datasets_and_structures():
     od = json.loads((PROCESSED / "odorants.json").read_text())
     pr = json.loads((PROCESSED / "pairs.json").read_text())
     refs = json.loads((PROCESSED / "references.json").read_text())
+    pi = json.loads((PROCESSED / "predict_index.json").read_text())
 
     assert len(rec["receptors"]) == 432
     assert len(rec["structures"]) >= 13
-    assert len(od["odorants"]) == 24
-    assert len(pr["odorants"]) == 24
+    assert len(od["odorants"]) == 42
+    assert len(pr["odorants"]) == 42
+    assert pi["descriptors"]["count"] >= 5000
 
     # Zero unresolved DOIs
     unresolved = [r for r in refs["references"] if not r.get("resolved")]

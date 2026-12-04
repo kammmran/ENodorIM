@@ -1,5 +1,5 @@
 import { Suspense, lazy, useEffect, useState } from "react";
-import { DataContext, loadData, type AppData } from "./data/load";
+import { DataContext, loadData, useData, type AppData } from "./data/load";
 import { useRoute, type Route } from "./state/router";
 import { SmellScreen } from "./screens/SmellScreen";
 import { ThemeToggle } from "./ui/Controls";
@@ -24,11 +24,12 @@ const NAV: { match: Route["page"][]; href: string; label: string }[] = [
 ];
 
 export function SectionTabs({ active, group }: { active: Route["page"]; group: "database" | "methods" }) {
+  const data = useData();
   const items =
     group === "database"
       ? [
-          { page: "receptors" as const, href: "#/receptors", label: "Receptors (432)" },
-          { page: "odorants" as const, href: "#/odorants", label: "Odorants (24)" },
+          { page: "receptors" as const, href: "#/receptors", label: `Receptors (${data.receptors.length})` },
+          { page: "odorants" as const, href: "#/odorants", label: `Odorants (${data.odorants.length})` },
         ]
       : [
           { page: "how" as const, href: "#/how", label: "How it works" },

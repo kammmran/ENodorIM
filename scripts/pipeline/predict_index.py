@@ -85,18 +85,26 @@ def build(h, pairs, mols) -> tuple[dict, bytes]:
         ))
         blobs.append(fp)
 
-    leff = odorants.load_leffingwell()
+    atlas_rows = odorants.load_merged_odor_atlas()
     descriptor_rows = []
     seen: set[str] = set()
-    for _, r in leff.iterrows():
-        ik, smi = r["inchikey"], r["IsomericSMILES"]
+    for r in atlas_rows:
+        ik, smi = r["inchikey"], r["smiles"]
         if not ik or ik in seen or not isinstance(smi, str):
             continue
         fp = _packed(smi)
         if fp is None:
             continue
         seen.add(ik)
-        descriptor_rows.append(dict(inchikey=ik, name=r["name"], smiles=smi, labels=list(r["labels"])))
+        descriptor_rows.append(
+            dict(
+                inchikey=ik,
+                name=r["name"],
+                smiles=smi,
+                labels=list(r["labels"]),
+                sources=list(r["sources"]),
+            )
+        )
         blobs.append(fp)
 
     index = dict(
@@ -109,7 +117,8 @@ def build(h, pairs, mols) -> tuple[dict, bytes]:
         ),
         descriptors=dict(
             offset=len(receptors_rows), count=len(descriptor_rows),
-            source="Leffingwell PMP 2001 via Pyrfume (CC BY-NC)", doi="10.5281/zenodo.4085098",
+            source="Merged 6-atlas odor library (Leffingwell, GoodScents, Arctander 1960, Flavornet, AromaDB, Sigma)",
+            doi="10.5281/zenodo.4085098",
             molecules=descriptor_rows,
         ),
     )

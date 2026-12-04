@@ -60,6 +60,10 @@ LITERATURE = {
     "10.1007/s10822-014-9747-x": "FreeSolv experimental hydration free energies",
     "10.1073/pnas.2116576119": "Volatility and physicochemical transport borders of olfactory space",
     "10.1093/chemse/bjr094": "Human gas-phase odor detection thresholds for 353 volatile compounds",
+    "10.1186/1471-2202-13-122": "Olfactory demography of 391 human subjects across 134 odorants (Keller et al. 2012)",
+    "10.3389/fpls.2018.01081": "AromaDb database of plant essential-oil aroma molecules and bioactivity",
+    "10.1021/acs.iecr.9b01225": "Suprathreshold human odor intensity dose-response database for perfumery materials",
+    "10.1016/j.cub.2022.02.062": "Shared cross-cultural perception of odor pleasantness across nine global populations",
 }
 
 # References without a DOI.
@@ -70,6 +74,15 @@ NON_DOI = [
     dict(id="openpom", authors="BioMachineLearning", year=2023, journal="GitHub",
          title="OpenPOM: open-source Principal Odor Map", url="https://github.com/BioMachineLearning/openpom",
          cited_for="Phase 2: smell prediction"),
+    dict(id="arctander-1960", authors="S. Arctander", year=1960, journal="Perfume and Flavor Materials of Natural Origin / Chemicals (CC BY-NC 4.0 via Pyrfume)",
+         title="Perfume and Flavor Chemicals (Aroma Chemicals)", url="https://github.com/pyrfume/pyrfume-data/tree/main/arctander_1960",
+         cited_for="Multi-atlas odor descriptors"),
+    dict(id="flavornet-2004", authors="T. Acree & H. Arn", year=2004, journal="Cornell University / Datu Inc.",
+         title="Flavornet and human odor space (GC-Olfactometry)", url="https://www.flavornet.org/",
+         cited_for="Key food & aroma volatile odor descriptors"),
+    dict(id="goodscents-2022", authors="W. Luebke / Pyrfume", year=2022, journal="The Good Scents Company Information System (via Pyrfume)",
+         title="Organoleptic odor descriptors for aromachemicals", url="https://github.com/pyrfume/pyrfume-data/tree/main/goodscents",
+         cited_for="Multi-atlas odor descriptors"),
 ]
 
 

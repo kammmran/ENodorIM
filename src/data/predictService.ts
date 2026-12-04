@@ -61,8 +61,8 @@ export interface Prediction {
   descriptorNeighbours: Neighbour[];
   /** Set when the drawn molecule is itself in the measured M2OR receptor dataset. */
   knownAs: { name: string; inchikey: string } | null;
-  /** Exact recorded odor labels when the molecule is in the 3,522-molecule Leffingwell set. */
-  exactDescriptorMatch: { name: string; inchikey: string; labels: string[] } | null;
+  /** Exact recorded odor labels when the molecule is in the merged 6-atlas odor library. */
+  exactDescriptorMatch: { name: string; inchikey: string; labels: string[]; sources: string[] } | null;
   /** Exact recorded receptor responses when the molecule is in the 654-molecule M2OR set. */
   exactReceptorMatch: {
     name: string;
@@ -124,7 +124,12 @@ export function predict(b: PredictBundle, smiles: string, fingerprint: Uint8Arra
     knownAs: known ? { name: known.name, inchikey: known.inchikey } : null,
     exactDescriptorMatch:
       exactDesc && (exactDesc.labels?.length ?? 0) > 0
-        ? { name: exactDesc.name, inchikey: exactDesc.inchikey, labels: exactDesc.labels ?? [] }
+        ? {
+            name: exactDesc.name,
+            inchikey: exactDesc.inchikey,
+            labels: exactDesc.labels ?? [],
+            sources: exactDesc.sources ?? ["leffingwell"],
+          }
         : null,
     exactReceptorMatch: known
       ? {

@@ -10,11 +10,24 @@ import { Cite, Prov } from "./Refs";
 
 const KELLER_DOI = "10.1186/s12868-016-0287-2";
 
+const ATLAS_NAMES: Record<string, string> = {
+  leffingwell: "Leffingwell PMP 2001",
+  goodscents: "GoodScents",
+  arctander_1960: "Arctander 1960",
+  flavornet: "Flavornet",
+  aromadb: "AromaDB",
+};
+
 export function PerceptPanel({ odorant, sim, profile }: { odorant: Odorant; sim: SimulationResult; profile: PersonProfile }) {
   const { genotypeCases } = useData();
-  const leff = odorant.descriptors.find((d): d is LeffingwellDescriptors => d.source === "leffingwell");
+  const atlases = odorant.descriptors.filter(
+    (d): d is LeffingwellDescriptors => d.source in ATLAS_NAMES,
+  );
+  const leff = atlases[0];
   const drav = odorant.descriptors.find((d): d is DravnieksDescriptors => d.source === "dravnieks_1985");
-  const keller = odorant.descriptors.find((d): d is KellerDescriptors => d.source === "keller_2016");
+  const keller =
+    odorant.descriptors.find((d): d is KellerDescriptors => d.source === "keller_2016") ??
+    odorant.descriptors.find((d): d is KellerDescriptors => d.source === "keller_2012");
   const cases = genotypeCasesFor(odorant.id, genotypeCases);
   const unpleasant = keller?.pleasantness != null && keller.pleasantness < 40;
   const thr = detectionThresholdFactor(profile);
@@ -26,7 +39,7 @@ export function PerceptPanel({ odorant, sim, profile }: { odorant: Odorant; sim:
         {leff ? (
           <>
             <div className="words" style={{ marginTop: 6 }}>
-              {leff.labels.map((w) => (
+              {[...new Set(atlases.flatMap((a) => a.labels))].slice(0, 10).map((w) => (
                 <span key={w} className="word">
                   {w}
                 </span>
@@ -35,13 +48,13 @@ export function PerceptPanel({ odorant, sim, profile }: { odorant: Odorant; sim:
             <div className="source-line">
               {leff.match === "predicted" ? (
                 <>
-                  <Prov kind="predicted" /> Similarity-weighted words from the most similar molecules with expert labels
-                  (Leffingwell PMP 2001 via Pyrfume, CC BY-NC) — not a measurement of this molecule
+                  <Prov kind="predicted" /> Similarity-weighted words from the most similar molecules across 6 odor atlases —
+                  not a measurement of this molecule
                 </>
               ) : (
                 <>
-                  <Prov kind="measured" /> Expert labels, Leffingwell PMP 2001 via Pyrfume (CC BY-NC)
-                  {leff.match !== "exact" && " · source gives no stereochemistry"}
+                  <Prov kind="measured" /> Expert labels ({atlases.map((a) => ATLAS_NAMES[a.source]).join(" · ")})
+                  {atlases.every((a) => a.match !== "exact") && " · source gives no stereochemistry"}
                 </>
               )}
             </div>
@@ -76,8 +89,8 @@ export function PerceptPanel({ odorant, sim, profile }: { odorant: Odorant; sim:
               ))}
           </div>
           <div className="source-line">
-            <Prov kind="measured" /> Mean ratings of {keller.n_panelists} panelists who smelled it (dilution {keller.dilution}); bars below: share of
-            panelists who used each word. <Cite doi={KELLER_DOI} />
+            <Prov kind="measured" /> Mean ratings of {keller.n_panelists} panelists ({keller.source === "keller_2012" ? "Keller et al. 2012" : `dilution ${keller.dilution}`}); bars below: share of
+            panelists who used each word. <Cite doi={keller.source === "keller_2012" ? "10.1186/1471-2202-13-122" : KELLER_DOI} />
           </div>
         </div>
       )}

@@ -154,9 +154,10 @@ def main(refresh: bool = False) -> None:
         return out
 
     # --- test odorants + physicochemical nasal transport -------------------
-    leff = odorants.load_leffingwell()
+    atlases = odorants.load_odor_atlases()
     drav = odorants.load_dravnieks()
     keller = odorants.load_keller()
+    keller_12 = odorants.load_keller_2012()
     phys_builder = physicochem.PhysicochemBuilder()
     m2or_keys = set(mols.index)
     tested_count = Counter(p.inchikey for p in ref_pairs if p.status != "inconclusive")
@@ -226,8 +227,9 @@ def main(refresh: bool = False) -> None:
             formula=pc.get("MolecularFormula") if pc else None, mw=float(pc["MolecularWeight"]) if pc else None,
             iupac=pc.get("IUPACName") if pc else None,
             physics=phys_builder.for_odorant(cid, ik, smiles),
-            descriptors=(odorants.descriptors_for(ik, leff, drav) if ik else [])
-            + ([keller[cid]] if cid and cid in keller else []),
+            descriptors=(odorants.descriptors_for(ik, atlases, drav) if ik else [])
+            + ([keller[cid]] if cid and cid in keller else [])
+            + ([keller_12[cid]] if cid and cid in keller_12 else []),
             provenance="measured",
         ))
         pair_rows.append(dict(

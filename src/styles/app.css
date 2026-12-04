@@ -344,6 +344,16 @@ select:focus, input:focus { outline: none; border-color: var(--accent); }
   display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: var(--s4);
   margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--line);
 }
+.smell-facts-strip {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px;
+  margin-top: 14px;
+}
+.smell-fact {
+  display: flex; flex-direction: column; gap: 2px;
+  background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--radius);
+  padding: 9px 12px;
+}
+.smell-fact strong { font-size: 0.95rem; font-variant-numeric: tabular-nums; color: var(--ink); }
 
 .neighbour-cards {
   display: grid; grid-template-columns: repeat(auto-fill, minmax(175px, 1fr)); gap: 10px;

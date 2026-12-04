@@ -293,9 +293,9 @@ export function blendDescriptors(components: MixtureComponent[], weights: Map<st
     const labels = new Set<string>();
     for (const d of stimulus.percept) {
       const ls =
-        d.source === "leffingwell"
+        "labels" in d
           ? d.labels
-          : d.source === "keller_2016"
+          : "descriptors" in d
             ? Object.keys(d.descriptors).slice(0, 6)
             : Object.keys(d.applicability).slice(0, 6).map((k) => k.toLowerCase());
       for (const l of ls) labels.add(l.toLowerCase());

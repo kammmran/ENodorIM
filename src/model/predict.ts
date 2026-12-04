@@ -24,6 +24,7 @@ export interface IndexMolecule {
   agonists?: { r: string; ec50: number | null; q: string }[];
   inactive?: string[];
   labels?: string[];
+  sources?: string[];
 }
 
 export interface PredictEvaluation {

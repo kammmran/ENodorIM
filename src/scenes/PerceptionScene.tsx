@@ -8,7 +8,9 @@ import { smooth } from "./geometry";
 
 export function PerceptionScene({ p, sim, odorant, reduced, pal }: SceneProps) {
   const prog = reduced ? 1 : p;
-  const keller = odorant.descriptors.find((d): d is KellerDescriptors => d.source === "keller_2016");
+  const keller =
+    odorant.descriptors.find((d): d is KellerDescriptors => d.source === "keller_2016") ??
+    odorant.descriptors.find((d): d is KellerDescriptors => d.source === "keller_2012");
   const unpleasant = keller?.pleasantness != null && keller.pleasantness < 40;
   const lit = DOWNSTREAM.map((_, k) => smooth((prog - 0.1 - k * 0.12) / 0.2));
   const motor = unpleasant ? smooth((prog - 0.3) / 0.2) : 0;

@@ -99,6 +99,9 @@ class PhysicochemBuilder:
         self.freesolv_by_cid: dict[int, tuple[float, float | None]] = {}
         self.freesolv_by_skel: dict[str, tuple[float, float | None]] = {}
         self.abraham_by_cid: dict[int, float] = {}
+        self.abraham_by_skel: dict[str, float] = {}
+        self.wakayama_by_cid: dict[int, float] = {}
+        self.arshamian_by_cid: dict[int, float] = {}
         self.mayhew_by_ik: dict[str, dict] = {}
         self.mayhew_by_skel: dict[str, dict] = {}
         self.log_phi_muc: float = -1.378
@@ -187,10 +190,38 @@ class PhysicochemBuilder:
         ad = PYRFUME_DIR / "abraham_2012"
         ab = pd.read_csv(ad / "behavior.csv")
         astim = pd.read_csv(ad / "stimuli.csv")
-        a_df = ab.merge(astim[["Stimulus", "CID"]], on="Stimulus")
+        amol = pd.read_csv(ad / "molecules.csv")
+        a_df = ab.merge(astim[["Stimulus", "CID"]], on="Stimulus").merge(
+            amol[["CID", "IsomericSMILES"]], on="CID", how="left"
+        )
         a_df["lodt"] = pd.to_numeric(a_df.get("Log (1/ODT)"), errors="coerce")
         for cid_val, grp in a_df.dropna(subset=["CID", "lodt"]).groupby("CID"):
-            self.abraham_by_cid[int(cid_val)] = round(float(grp["lodt"].median()), 3)
+            med = round(float(grp["lodt"].median()), 3)
+            self.abraham_by_cid[int(cid_val)] = med
+            smi = grp["IsomericSMILES"].dropna()
+            if len(smi):
+                ik = _ik(smi.iloc[0])
+                if ik and ik[15:25] == "UHFFFAOYSA":
+                    self.abraham_by_skel.setdefault(ik[:14], med)
+
+        # 4b. Wakayama et al. 2019: human suprathreshold odor intensity I_max
+        wd = PYRFUME_DIR / "wakayama_2019"
+        if (wd / "behavior.csv").exists():
+            wb = pd.read_csv(wd / "behavior.csv")
+            ws = pd.read_csv(wd / "stimuli.csv")
+            w_df = wb.merge(ws[["Stimulus", "CID"]], on="Stimulus")
+            w_df["imax"] = pd.to_numeric(w_df.get("I_max"), errors="coerce")
+            for cid_val, grp in w_df.dropna(subset=["CID", "imax"]).groupby("CID"):
+                self.wakayama_by_cid[int(cid_val)] = round(float(grp["imax"].median()), 1)
+
+        # 4c. Arshamian et al. 2022: cross-cultural human pleasantness ranking (1 = most pleasant .. 10 = least)
+        ard = PYRFUME_DIR / "arshamian_2022" / "UniversalPleasantnessMainlandLabRanking.csv"
+        if ard.exists():
+            ar_df = pd.read_csv(ard)
+            for cid_val, grp in ar_df.dropna(subset=["CID", "Rep1"]).groupby("CID"):
+                mean_rank = float(pd.concat([grp["Rep1"], grp["Rep2"]]).dropna().mean())
+                # Convert 1..10 rank (1 best) to 0..100 pleasantness score
+                self.arshamian_by_cid[int(cid_val)] = round(((10.0 - mean_rank) / 9.0) * 100.0, 1)
 
         # 5. Mayhew et al. 2022: vapor pressure, boiling point, transport probability
         md = PYRFUME_DIR / "mayhew_2022"
@@ -317,11 +348,16 @@ class PhysicochemBuilder:
         odt_ppm = None
         odt_air_M = None
         odt_mucus_M = None
-        if cid is not None and cid in self.abraham_by_cid:
-            log_inv_odt = self.abraham_by_cid[cid]
+        log_inv_odt = (
+            self.abraham_by_cid.get(cid) if cid is not None and cid in self.abraham_by_cid else (self.abraham_by_skel.get(skel) if skel else None)
+        )
+        if log_inv_odt is not None:
             odt_ppm = float(f"{10 ** (-log_inv_odt):.4g}")
             odt_air_M = float(f"{(odt_ppm * 1e-6) / _MOLAR_VOL_25C:.4g}")
             odt_mucus_M = float(f"{odt_air_M / (10 ** log_kam):.4g}")
+
+        wak_imax = self.wakayama_by_cid.get(cid) if cid is not None else None
+        arsh_pleas = self.arshamian_by_cid.get(cid) if cid is not None else None
 
         return dict(
             log_p=round(log_p, 2),
@@ -346,4 +382,6 @@ class PhysicochemBuilder:
             odt_air_M=odt_air_M,
             odt_mucus_M=odt_mucus_M,
             odt_doi="10.1093/chemse/bjr094" if odt_ppm is not None else None,
+            wakayama_imax=wak_imax,
+            arshamian_pleasantness=arsh_pleas,
         )

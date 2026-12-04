@@ -436,9 +436,13 @@ export function HowItWorks() {
             <Cite doi="10.1093/nar/gkad886" />
           </li>
           <li>
-            <strong>Odor descriptors:</strong> the Leffingwell PMP 2001 set via Pyrfume (CC BY-NC), Dravnieks'{" "}
-            <em>Atlas of Odor Character Profiles</em> (1985), and Keller &amp; Vosshall (
-            <Cite doi="10.1186/s12868-016-0287-2" />).
+            <strong>Odor descriptors &amp; human psychophysics:</strong> merged 6-atlas odor library (Leffingwell PMP 2001,
+            GoodScents, Arctander 1960 CC BY-NC 4.0, Flavornet, AromaDB <Cite doi="10.3389/fpls.2018.01081" />, and Sigma F&amp;F
+            via Pyrfume), Dravnieks' <em>Atlas of Odor Character Profiles</em> (1985), Keller &amp; Vosshall 2016 (
+            <Cite doi="10.1186/s12868-016-0287-2" />), Keller et al. 2012 (<Cite doi="10.1186/1471-2202-13-122" />), Abraham et al.
+            2012 human thresholds (<Cite doi="10.1093/chemse/bjr094" />), Wakayama et al. 2019 intensity curves (
+            <Cite doi="10.1021/acs.iecr.9b01225" />), and Arshamian et al. 2022 cross-cultural pleasantness (
+            <Cite doi="10.1016/j.cub.2022.02.062" />).
           </li>
           <li>
             <strong>Receptor identity and structures:</strong> HGNC (<Cite doi="10.1093/nar/gkac888" />), UniProt (

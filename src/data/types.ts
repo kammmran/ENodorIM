@@ -62,8 +62,10 @@ export interface OdorantPairs {
   imputed_pairs?: PairRecord[];
 }
 
+export type AtlasSource = "leffingwell" | "goodscents" | "arctander_1960" | "flavornet" | "aromadb";
+
 export interface LeffingwellDescriptors {
-  source: "leffingwell";
+  source: AtlasSource;
   match: string;
   name: string;
   raw: string;
@@ -77,12 +79,12 @@ export interface DravnieksDescriptors {
   applicability: Record<string, number>;
 }
 export interface KellerDescriptors {
-  source: "keller_2016";
+  source: "keller_2016" | "keller_2012";
   dilution: string;
   n_panelists: number;
   intensity: number | null;
   pleasantness: number | null;
-  familiarity: number | null;
+  familiarity?: number | null;
   descriptors: Record<string, { share: number; mean: number }>;
 }
 export type DescriptorSet = LeffingwellDescriptors | DravnieksDescriptors | KellerDescriptors;
@@ -114,6 +116,8 @@ export interface OdorantPhysics {
   odt_air_M: number | null;
   odt_mucus_M: number | null;
   odt_doi: string | null;
+  wakayama_imax?: number | null;
+  arshamian_pleasantness?: number | null;
 }
 
 export interface Odorant {
