@@ -108,12 +108,10 @@ export function DrawScreen() {
 
   return (
     <div>
-      <h1>Draw a molecule</h1>
-      <p className="muted" style={{ maxWidth: "80ch" }}>
-        Sketch or paste any structure and the site predicts which human odorant receptors it may activate, and how it may
-        smell, from the molecules that <em>have</em> been measured. Everything here is <Prov kind="predicted" /> — a
-        transparent nearest-neighbour baseline, not a measurement. Each prediction lists the known molecules it came from,
-        so you can judge it yourself.
+      <h1>Predict a molecule</h1>
+      <p className="muted" style={{ maxWidth: "72ch" }}>
+        Paste a SMILES string or sketch a structure to predict human receptor responses and odor descriptors from measured
+        reference molecules (<Prov kind="predicted" />).
       </p>
 
       <div className="explorer">

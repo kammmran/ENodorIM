@@ -1,17 +1,19 @@
+import { useState } from "react";
 import type { KellerDescriptors, LeffingwellDescriptors, Odorant } from "../data/types";
 import { useData } from "../data/load";
 import { go } from "../state/router";
 import { useStore } from "../state/store";
 import { useReducedMotion } from "../ui/colors";
-import { ConcentrationSlider, PersonSelector } from "../ui/Controls";
 import { Molecule } from "../ui/Molecule";
+
+const FEATURED_IDS = ["androstenone", "octanal", "propionic-acid", "r-carvone", "bourgeonal", "vanillin"];
 
 function words(o: Odorant): string {
   const leff = o.descriptors.find((d): d is LeffingwellDescriptors => d.source === "leffingwell");
-  if (leff) return leff.labels.slice(0, 4).join(", ");
+  if (leff) return leff.labels.slice(0, 3).join(", ");
   const keller = o.descriptors.find((d): d is KellerDescriptors => d.source === "keller_2016");
   if (keller) return Object.keys(keller.descriptors).slice(0, 3).join(", ");
-  return "no open descriptor data";
+  return "experimental odorant";
 }
 
 export function StartScreen() {
@@ -19,89 +21,87 @@ export function StartScreen() {
   const odorantId = useStore((s) => s.odorantId);
   const setOdorant = useStore((s) => s.setOdorant);
   const reduced = useReducedMotion();
-  const run = () => {
+  const [showAll, setShowAll] = useState(false);
+
+  const launch = (id?: string) => {
+    if (id) setOdorant(id);
     useStore.getState().setTime(0);
     useStore.getState().setPlaying(!reduced);
     go("/simulate");
   };
+
+  const featured = FEATURED_IDS.map((id) => data.odorantIndex.get(id)).filter((o): o is Odorant => Boolean(o));
+  const shown = showAll ? data.odorants : featured;
+
   return (
-    <div className="start-grid">
-      <div>
-        <section className="intro">
-          <p className="eyebrow">Interactive olfactory receptor simulator</p>
-          <h1>ENodorIM</h1>
+    <div>
+      <section className="hero-card">
+        <div className="hero-copy">
+          <span className="eyebrow">Human Olfactory Receptor Simulator</span>
+          <h1>Follow a molecule from inhaled air to smell</h1>
           <p>
-            Follow an odorant from the air in the nose to a conscious smell. The centre of the simulation is the receptor step: which of
-            the ~400 human odorant receptors respond, measured in cell-based experiments (M2OR database). Every later stage shows what that
-            receptor pattern leads to.
+            Pick an odorant to watch how human olfactory receptors respond (measured in cell-based M2OR assays), how sensory
+            neurons fire action potentials, and how the olfactory bulb and cortex decode the pattern.
           </p>
-          <ol className="three-stages">
-            <li>
-              <strong>1 · Olfactory GPCRs</strong>
-              The receptor activation pattern initiates the olfactory stimulus.
-            </li>
-            <li>
-              <strong>2 · Neuronal integration</strong>
-              Sensory neurons and the olfactory bulb integrate the signal.
-            </li>
-            <li>
-              <strong>3 · Decoding and perception</strong>
-              Cortex decodes the pattern into a conscious smell.
-            </li>
-          </ol>
-        </section>
-        <section aria-labelledby="pick">
-          <h2 id="pick">Choose an odorant</h2>
-          <div className="odorant-grid">
-            {data.odorants.map((o) => {
-              const pr = data.pairs.get(o.id);
-              const tested = pr?.pairs.filter((p) => p.status !== "inconclusive").length ?? 0;
-              const ag = pr?.pairs.filter((p) => p.status === "agonist").length ?? 0;
-              return (
-                <button key={o.id} className="odorant-card" aria-pressed={o.id === odorantId} onClick={() => setOdorant(o.id)}>
-                  <div className="mol">
-                    <Molecule smiles={o.smiles} name={o.name} width={168} height={110} />
-                  </div>
-                  <h3>{o.name}</h3>
-                  <div className="words">{words(o)}</div>
-                  <div className="data">
-                    {tested} ORs tested · {ag} respond{ag === 1 ? "s" : ""}
-                  </div>
-                </button>
-              );
-            })}
-            <button className="odorant-card" onClick={() => go("/draw")}>
-              <div className="mol">
-                <svg width="64" height="48" viewBox="0 0 64 48" aria-hidden fill="none" stroke="currentColor" strokeWidth="1.4">
-                  <path d="M12 30 L22 24 L32 30 L42 24 L52 30" />
-                  <path d="M22 24 L22 12" />
-                  <path d="M42 24 L42 12 M39 12 L45 12" />
-                </svg>
-              </div>
-              <h3>Draw a molecule</h3>
-              <div className="words">Sketch any structure and predict which receptors it activates.</div>
-              <div className="data">predicted · nearest neighbours</div>
-            </button>
-          </div>
-        </section>
-      </div>
-      <aside className="panel" aria-label="Who is smelling?">
-        <h2>Who is smelling?</h2>
-        <p className="small muted">
-          Genotype changes the receptor itself; age adds only a small documented shift later on.
-        </p>
-        <PersonSelector odorantId={odorantId} />
-        <hr />
-        <ConcentrationSlider />
-        <div className="run-bar">
-          <button className="btn btn-primary" onClick={run}>
-            Run simulation
+        </div>
+        <div className="hero-actions">
+          <button type="button" className="btn btn-primary" onClick={() => launch()}>
+            Open simulator →
           </button>
-          <a className="btn" href={`#/receptors`}>
-            Explore receptors
+          <a className="btn" href="#/mixtures">
+            Mix odorants
           </a>
         </div>
-      </aside>
+      </section>
+
+      <section aria-labelledby="pick">
+        <div className="section-head">
+          <h2 id="pick">{showAll ? `All odorants (${data.odorants.length})` : "Pick an odorant to simulate"}</h2>
+          <button type="button" className="btn btn-small" onClick={() => setShowAll((v) => !v)}>
+            {showAll ? "Show featured (6)" : `Show all ${data.odorants.length} odorants`}
+          </button>
+        </div>
+        <div className="odorant-grid">
+          {shown.map((o) => {
+            const pr = data.pairs.get(o.id);
+            const ag = pr?.pairs.filter((p) => p.status === "agonist").length ?? 0;
+            const tested = pr?.pairs.filter((p) => p.status !== "inconclusive").length ?? 0;
+            return (
+              <button
+                key={o.id}
+                type="button"
+                className="odorant-card"
+                aria-pressed={o.id === odorantId}
+                onClick={() => launch(o.id)}
+              >
+                <div className="mol">
+                  <Molecule smiles={o.smiles} name={o.name} width={160} height={96} />
+                </div>
+                <h3>{o.name}</h3>
+                <div className="words">{words(o)}</div>
+                <div className="data">
+                  {ag} active OR{ag === 1 ? "" : "s"} · {tested} tested
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      </section>
+
+      <section className="quick-links" aria-label="More tools">
+        <a className="quick-card" href="#/mixtures">
+          <strong>Mixtures &amp; antagonism</strong>
+          <span>Combine odorants and see competitive receptor binding and OR1D2 inhibition.</span>
+        </a>
+        <a className="quick-card" href="#/draw">
+          <strong>Predict any molecule</strong>
+          <span>Paste a SMILES or sketch a structure to predict receptor activity.</span>
+        </a>
+        <a className="quick-card" href="#/receptors">
+          <strong>Explore 432 receptors</strong>
+          <span>Inspect 3D cryo-EM structures (8F76, 9LE0), AlphaFold models, and EC50 curves.</span>
+        </a>
+      </section>
     </div>
   );
 }

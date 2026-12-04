@@ -167,27 +167,28 @@ export function MixtureScreen() {
   return (
     <div>
       <h1>Mixtures</h1>
-      <p className="muted" style={{ maxWidth: "80ch" }}>
-        Two or more odorants competing for the orthosteric pocket of each receptor (<Cite doi="10.1073/pnas.1813230116" />;{" "}
-        <Cite doi="10.7554/elife.34958" />). Each binder enters with its measured potency (EC50 or antagonist IC50) and
-        intrinsic efficacy e<sub>i</sub> ∈ [0, 1], collapsing the mixture to an effective potency EC50<sub>mix</sub> and
-        effective maximal efficacy e<sub>mix</sub> per receptor.
+      <p className="muted" style={{ maxWidth: "72ch" }}>
+        Combine two or more odorants to simulate competitive receptor binding, partial-agonist overshadowing, and antagonism (
+        <Cite doi="10.1073/pnas.1813230116" />; <Cite doi="10.7554/elife.34958" />).
       </p>
-      <div className="note accent" style={{ maxWidth: "80ch" }}>
-        <strong>Antagonism, partial-agonist overshadowing, and remaining limits.</strong> When a competitive antagonist (e = 0,
-        such as undecanal at OR1D2; <Cite doi="10.1126/science.1080376" />) or a lower-efficacy partial agonist competes with a
-        full agonist, e<sub>mix</sub> drops below 1 and suppresses receptor output. However, most human OR–odorant pairs in M2OR
-        have never been screened for antagonism or allosteric modulation (<Cite doi="10.1016/j.cub.2020.04.086" />), so unmeasured
-        cross-inhibition and central configural odor synthesis are still absent. <Prov kind="schematic" />
-      </div>
-      <div className="tiny" style={{ marginTop: 10, display: "flex", flexWrap: "wrap", gap: "6px 12px", alignItems: "center" }}>
-        <span className="muted">Example mixtures:</span>
+      <div style={{ marginTop: 10, display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
+        <span className="tiny muted">Try an example:</span>
         {PRESETS.map((pr) => (
-          <button key={pr.label} type="button" className="linklike" onClick={() => setMixture(pr.parts)} title={pr.note}>
-            {pr.label} <span className="muted">({pr.note})</span>
+          <button key={pr.label} type="button" className="btn btn-small" onClick={() => setMixture(pr.parts)} title={pr.note}>
+            {pr.label}
           </button>
         ))}
       </div>
+      <details className="more" style={{ marginTop: 10 }}>
+        <summary>Model assumptions &amp; limits</summary>
+        <div className="body">
+          Each binder enters with its measured potency (EC50 or antagonist IC50) and intrinsic efficacy e<sub>i</sub> ∈ [0, 1].
+          When a competitive antagonist (e.g. undecanal at OR1D2; <Cite doi="10.1126/science.1080376" />) or partial agonist
+          competes with a full agonist, effective efficacy e<sub>mix</sub> drops below 1 and suppresses receptor output. Most
+          human OR pairs in M2OR have not been screened for antagonism (<Cite doi="10.1016/j.cub.2020.04.086" />), and blended
+          descriptor words are a component-weighted summary rather than configural odor synthesis. <Prov kind="schematic" />
+        </div>
+      </details>
 
       <div className="explorer" style={{ marginTop: 16 }}>
         <div style={{ minWidth: 0 }}>

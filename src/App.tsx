@@ -12,35 +12,73 @@ import { StartScreen } from "./screens/StartScreen";
 import { ThemeToggle } from "./ui/Controls";
 import { useApplyShareLink } from "./ui/ShareLink";
 
-const NAV: { page: Route["page"]; href: string; label: string }[] = [
-  { page: "start", href: "#/", label: "Start" },
-  { page: "simulate", href: "#/simulate", label: "Simulation" },
-  { page: "receptors", href: "#/receptors", label: "Receptors" },
-  { page: "odorants", href: "#/odorants", label: "Odorants" },
-  { page: "draw", href: "#/draw", label: "Draw a molecule" },
-  { page: "mixtures", href: "#/mixtures", label: "Mixtures" },
-  { page: "benchmark", href: "#/benchmark", label: "Benchmark" },
-  { page: "how", href: "#/how", label: "How this works" },
+const NAV: { match: Route["page"][]; href: string; label: string }[] = [
+  { match: ["simulate"], href: "#/simulate", label: "Simulate" },
+  { match: ["mixtures"], href: "#/mixtures", label: "Mixtures" },
+  { match: ["draw"], href: "#/draw", label: "Predict" },
+  { match: ["receptors", "odorants"], href: "#/receptors", label: "Database" },
+  { match: ["how", "benchmark"], href: "#/how", label: "Methods" },
 ];
 
+export function SectionTabs({ active, group }: { active: Route["page"]; group: "database" | "methods" }) {
+  const items =
+    group === "database"
+      ? [
+          { page: "receptors" as const, href: "#/receptors", label: "Receptors (432)" },
+          { page: "odorants" as const, href: "#/odorants", label: "Odorants (24)" },
+        ]
+      : [
+          { page: "how" as const, href: "#/how", label: "How it works" },
+          { page: "benchmark" as const, href: "#/benchmark", label: "ML benchmark" },
+        ];
+  return (
+    <nav className="subnav" aria-label={group === "database" ? "Database views" : "Documentation views"}>
+      {items.map((it) => (
+        <a key={it.page} href={it.href} aria-current={active === it.page ? "page" : undefined}>
+          {it.label}
+        </a>
+      ))}
+    </nav>
+  );
+}
+
 function Page({ route }: { route: Route }) {
-  // Inside the provider, so it can validate against the loaded data.
   useApplyShareLink();
   switch (route.page) {
     case "simulate":
       return <SimulationScreen />;
     case "receptors":
-      return <ReceptorExplorer gene={route.gene} />;
+      return (
+        <>
+          <SectionTabs active="receptors" group="database" />
+          <ReceptorExplorer gene={route.gene} />
+        </>
+      );
     case "odorants":
-      return <OdorantExplorer id={route.id} />;
+      return (
+        <>
+          <SectionTabs active="odorants" group="database" />
+          <OdorantExplorer id={route.id} />
+        </>
+      );
     case "draw":
       return <DrawScreen />;
     case "mixtures":
       return <MixtureScreen />;
     case "benchmark":
-      return <BenchmarkScreen />;
+      return (
+        <>
+          <SectionTabs active="benchmark" group="methods" />
+          <BenchmarkScreen />
+        </>
+      );
     case "how":
-      return <HowItWorks />;
+      return (
+        <>
+          <SectionTabs active="how" group="methods" />
+          <HowItWorks />
+        </>
+      );
     default:
       return <StartScreen />;
   }
@@ -64,11 +102,11 @@ export function App() {
       <header className="site-header">
         <a className="wordmark" href="#/">
           <strong>ENodorIM</strong>
-          <span>olfactory receptor simulator</span>
+          <span>From molecule to smell</span>
         </a>
         <nav className="site-nav" aria-label="Main">
           {NAV.map((n) => (
-            <a key={n.page} href={n.href} aria-current={route.page === n.page ? "page" : undefined}>
+            <a key={n.label} href={n.href} aria-current={n.match.includes(route.page) ? "page" : undefined}>
               {n.label}
             </a>
           ))}
@@ -79,7 +117,9 @@ export function App() {
         {error && (
           <div className="panel">
             <h2>Data could not be loaded</h2>
-            <p className="small">{error}. Run <span className="mono">npm run assets</span> (or the data pipeline) and reload.</p>
+            <p className="small">
+              {error}. Run <span className="mono">npm run assets</span> (or the data pipeline) and reload.
+            </p>
           </div>
         )}
         {!data && !error && <p className="muted">Loading receptor data…</p>}
@@ -89,7 +129,6 @@ export function App() {
           </DataContext.Provider>
         )}
       </main>
-
     </>
   );
 }

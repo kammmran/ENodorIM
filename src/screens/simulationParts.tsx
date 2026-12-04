@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useData } from "../data/load";
 import { useMixtureComponents, useOdorant, useStimulus } from "../data/useOdorant";
 import { MIXTURE_ID, combineReceptors } from "../model/mixture";
@@ -20,6 +20,7 @@ import { STAGE_TEXT } from "../scenes/content";
 import { useStore } from "../state/store";
 import { go } from "../state/router";
 import { catColor, usePalette, useReducedMotion, type Palette } from "../ui/colors";
+import { Seg } from "../ui/Controls";
 import { NextIcon, PauseIcon, PlayIcon, PrevIcon, RestartIcon } from "../ui/Icons";
 import { LinePlot, SpikeRaster } from "../ui/Plots";
 import { PerceptPanel } from "../ui/Percept";
@@ -294,7 +295,7 @@ export function StageView({ sim, odorantId, profile, compact = false }: { sim: S
   );
 }
 
-/** Persistent panel: odorant, barcode, top receptors and live OSN plots. */
+/** Clean tabbed inspector: Receptor barcode & top hits vs. live single-OSN traces. */
 export function SidePanel({ sim, odorantId, profile }: { sim: SimulationResult; odorantId: string; profile: PersonProfile }) {
   const data = useData();
   const time = useStore((s) => s.time);
@@ -302,154 +303,179 @@ export function SidePanel({ sim, odorantId, profile }: { sim: SimulationResult; 
   const odorant = useOdorant(odorantId)!;
   const tau = physiologicalTime(time);
   const lead = sim.lead;
+  const [tab, setTab] = useState<"receptors" | "neuron">("receptors");
   const values = useMemo(() => sim.acts.map((act) => ({ mode: "activation" as const, act })), [sim]);
   const tested = sim.acts.filter((x) => x.state !== "untested").length;
-  const agonists = sim.acts.filter((x) => x.state === "agonist").length;
   const stimSpan: [number, number] = [100, 1100];
+
   return (
-    <>
-      <div className="panel">
-        <div className="odorant-head">
-          <div className="mol">
-            <Molecule smiles={odorant.smiles} name={odorant.name} width={168} height={128} />
-          </div>
-          <div>
-            <h2>{odorant.name}</h2>
-            <div className="ids">{odorant.inchikey}</div>
-            <div className="tiny muted" style={{ marginTop: 4 }}>
-              <a href={`#/odorants/${odorant.id}`}>All receptors tested →</a>
-            </div>
+    <div className="panel">
+      <div className="odorant-head" style={{ marginBottom: 14 }}>
+        <div className="mol">
+          <Molecule smiles={odorant.smiles} name={odorant.name} width={150} height={110} />
+        </div>
+        <div>
+          <h2>{odorant.name}</h2>
+          <div className="tiny muted" style={{ marginTop: 2 }}>
+            {sim.active.length} active of {tested} tested ORs
+            {odorant.id !== MIXTURE_ID && odorant.provenance === "measured" && (
+              <>
+                {" · "}
+                <a href={`#/odorants/${odorant.id}`}>Table →</a>
+              </>
+            )}
           </div>
         </div>
       </div>
-      <div className="panel">
-        <div className="panel-title">
-          <h3>Receptor barcode</h3>
-          <Prov kind={odorant.provenance} />
-        </div>
-        <p className="tiny muted" style={{ margin: "0 0 8px" }}>
-          {odorant.id === MIXTURE_ID ? (
-            <>
-              {sim.active.length} respond at {formatConc(sim.conc)} total · effective potency per receptor from competitive
-              binding of the components
-            </>
-          ) : odorant.provenance === "predicted" ? (
-            <>
-              {sim.active.length} predicted to respond at {formatConc(sim.conc)} · {agonists} predicted agonist
-              {agonists === 1 ? "" : "s"} · nearest-neighbour baseline, no measured data for this molecule
-            </>
-          ) : (
-            <>
-              {sim.active.length} respond at {formatConc(sim.conc)} · {agonists} known agonist pairs · {tested} of{" "}
-              {sim.acts.length} receptors tested · M2OR
-            </>
-          )}
-        </p>
-        <ReceptorGrid
-          receptors={data.receptors}
-          values={values}
-          columns={33}
-          cell={9}
-          onSelect={(g) => go(`/receptors/${g}`)}
-          label={`Receptor activation pattern for ${odorant.name}: ${sim.active.length} of ${sim.acts.length} receptors ${
-            odorant.provenance === "predicted" ? "predicted to respond" : "respond"
-          } at ${formatConc(sim.conc)}.`}
-          showClassLabels
+
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14, gap: 8 }}>
+        <Seg<"receptors" | "neuron">
+          label="Inspector view"
+          value={tab}
+          options={[
+            { value: "receptors", label: `Receptors (${sim.active.length})` },
+            { value: "neuron", label: "Neuron traces" },
+          ]}
+          onChange={setTab}
         />
-        <div style={{ marginTop: 8 }}>
-          <GridLegend compact />
-        </div>
-        <ExportButtons
-          acts={sim.acts}
-          meta={{
-            stimulus: odorant.name,
-            kind: odorant.id === MIXTURE_ID ? "mixture" : odorant.provenance === "predicted" ? "drawn molecule" : "odorant",
-            provenance: odorant.provenance,
-            concentration: sim.conc,
-            inchikey: odorant.inchikey || null,
-            smiles: odorant.smiles,
-            genotypes: profile.genotypes,
-          }}
-        />
-        <div className="export-row">
-          <ShareButton
-            path="/simulate"
-            state={{ odorantId: odorant.id, logConc: Math.log10(sim.conc), genotypes: profile.genotypes }}
+        <Prov kind={tab === "receptors" ? odorant.provenance : "schematic"} />
+      </div>
+
+      {tab === "receptors" ? (
+        <div>
+          <ReceptorGrid
+            receptors={data.receptors}
+            values={values}
+            columns={33}
+            cell={9}
+            onSelect={(g) => go(`/receptors/${g}`)}
+            label={`Receptor activation pattern for ${odorant.name}: ${sim.active.length} of ${sim.acts.length} receptors ${
+              odorant.provenance === "predicted" ? "predicted to respond" : "respond"
+            } at ${formatConc(sim.conc)}.`}
+            showClassLabels
           />
-        </div>
-        <details className="more">
-          <summary>Responding receptors ({sim.active.length})</summary>
-          <ul className="active-list">
-            {sim.active.slice(0, 40).map((x) => (
-              <li key={x.receptor}>
-                <button className="gene" onClick={() => go(`/receptors/${x.receptor}`)}>
-                  {x.receptor}
-                </button>
-                <span className="meter" aria-hidden>
-                  <span style={{ width: `${x.a * 100}%`, background: pal.ramp(x.a) }} />
-                </span>
-                <span className="tiny num" title={x.evidence ? EVIDENCE_LABEL[x.evidence] : ""}>
-                  {x.a.toFixed(2)}
-                  {x.kind === "qualitative" ? " q" : ""}
-                  {x.ec50 ? ` · ${formatConc(x.ec50)}` : ""}
-                </span>
-              </li>
-            ))}
-          </ul>
-          <p className="tiny muted">a = activation (0–1). q = qualitative (screening only). Concentration = EC50.</p>
-        </details>
-      </div>
-      <div className="panel">
-        <div className="panel-title">
-          <h3>One sensory neuron{lead ? ` (${lead.receptor})` : ""}</h3>
-          <Prov kind="schematic" />
-        </div>
-        {lead ? (
-          <div className="plots">
-            <LinePlot
-              t={lead.trace.t}
-              series={[
-                { label: "cAMP", values: lead.trace.camp, color: pal.series1 },
-                { label: "CaMKII", values: lead.trace.camk, color: pal.ink2 },
-              ]}
-              cursor={tau}
-              tMax={1600}
-              stim={stimSpan}
-              title="cAMP & CaMKII feedback"
-            />
-            <LinePlot t={lead.trace.t} series={[{ label: "Ca²⁺", values: lead.trace.ca, color: pal.series2 }]} cursor={tau} tMax={1600} stim={stimSpan} title="Ca²⁺ in the cilium (rel.)" />
-            <LinePlot
-              t={lead.trace.t}
-              series={[
-                { label: "CNG", values: lead.trace.icng, color: pal.series2 },
-                { label: "Cl⁻", values: lead.trace.icl, color: pal.series1 },
-              ]}
-              cursor={tau}
-              tMax={1600}
-              stim={stimSpan}
-              title="Inward current (rel.)"
-              yMax={PARAMS.gCl + 1}
-            />
-            <LinePlot
-              t={lead.trace.t}
-              series={[{ label: "Vm", values: lead.trace.vm, color: pal.ink }]}
-              cursor={tau}
-              tMax={1600}
-              stim={stimSpan}
-              title="Membrane potential"
-              yMax={1}
-              format={(v) => `${Math.round(PARAMS.vRestMv + (PARAMS.vRevMv - PARAMS.vRestMv) * v)} mV`}
-            />
-            <SpikeRaster rows={[{ label: lead.receptor, spikes: lead.trace.spikes }]} cursor={tau} tMax={1600} stim={stimSpan} />
-            <p className="tiny muted">
-              Shaded: odorant present ({lead.trace.waveform === "sniff" ? "2.5 Hz sniff pulses" : "sustained step"}, RK4 ODE). Clock:{" "}
-              {Math.round(tau)} ms.
-            </p>
+          <div style={{ marginTop: 8 }}>
+            <GridLegend compact />
           </div>
-        ) : (
-          <p className="small muted">No receptor responds at this concentration. Raise the concentration to recruit receptors.</p>
-        )}
-      </div>
-    </>
+
+          {sim.active.length > 0 && (
+            <div style={{ marginTop: 14, paddingTop: 12, borderTop: "1px solid var(--line)" }}>
+              <div className="tiny muted" style={{ fontWeight: 600, marginBottom: 4 }}>
+                Top responding receptors
+              </div>
+              <ul className="active-list">
+                {sim.active.slice(0, 8).map((x) => (
+                  <li key={x.receptor}>
+                    <button className="gene" onClick={() => go(`/receptors/${x.receptor}`)}>
+                      {x.receptor}
+                    </button>
+                    <span className="meter" aria-hidden>
+                      <span style={{ width: `${x.a * 100}%`, background: pal.ramp(x.a) }} />
+                    </span>
+                    <span className="tiny num" title={x.evidence ? EVIDENCE_LABEL[x.evidence] : ""}>
+                      {x.a.toFixed(2)}
+                      {x.ec50 ? ` · ${formatConc(x.ec50)}` : ""}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+              {sim.active.length > 8 && (
+                <details className="more">
+                  <summary>Show all {sim.active.length} responding receptors</summary>
+                  <ul className="active-list">
+                    {sim.active.slice(8, 48).map((x) => (
+                      <li key={x.receptor}>
+                        <button className="gene" onClick={() => go(`/receptors/${x.receptor}`)}>
+                          {x.receptor}
+                        </button>
+                        <span className="meter" aria-hidden>
+                          <span style={{ width: `${x.a * 100}%`, background: pal.ramp(x.a) }} />
+                        </span>
+                        <span className="tiny num">{x.a.toFixed(2)}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </details>
+              )}
+            </div>
+          )}
+
+          <details className="more" style={{ marginTop: 14, paddingTop: 10, borderTop: "1px solid var(--line)" }}>
+            <summary>Export &amp; share</summary>
+            <div className="body">
+              {odorant.inchikey && <div className="ids" style={{ marginBottom: 6 }}>InChIKey: {odorant.inchikey}</div>}
+              <ExportButtons
+                acts={sim.acts}
+                meta={{
+                  stimulus: odorant.name,
+                  kind: odorant.id === MIXTURE_ID ? "mixture" : odorant.provenance === "predicted" ? "drawn molecule" : "odorant",
+                  provenance: odorant.provenance,
+                  concentration: sim.conc,
+                  inchikey: odorant.inchikey || null,
+                  smiles: odorant.smiles,
+                  genotypes: profile.genotypes,
+                }}
+              />
+              <div className="export-row">
+                <ShareButton
+                  path="/simulate"
+                  state={{ odorantId: odorant.id, logConc: Math.log10(sim.conc), genotypes: profile.genotypes }}
+                />
+              </div>
+            </div>
+          </details>
+        </div>
+      ) : lead ? (
+        <div className="plots">
+          <div className="tiny muted">
+            Lead sensory neuron: <strong className="mono" style={{ color: "var(--ink)" }}>{lead.receptor}</strong> ({Math.round(tau)} ms)
+          </div>
+          <LinePlot
+            t={lead.trace.t}
+            series={[
+              { label: "cAMP", values: lead.trace.camp, color: pal.series1 },
+              { label: "CaMKII", values: lead.trace.camk, color: pal.ink2 },
+            ]}
+            cursor={tau}
+            tMax={1600}
+            stim={stimSpan}
+            title="cAMP & CaMKII"
+          />
+          <LinePlot
+            t={lead.trace.t}
+            series={[{ label: "Ca²⁺", values: lead.trace.ca, color: pal.series2 }]}
+            cursor={tau}
+            tMax={1600}
+            stim={stimSpan}
+            title="Ciliary Ca²⁺"
+          />
+          <LinePlot
+            t={lead.trace.t}
+            series={[
+              { label: "CNG", values: lead.trace.icng, color: pal.series2 },
+              { label: "Cl⁻", values: lead.trace.icl, color: pal.series1 },
+            ]}
+            cursor={tau}
+            tMax={1600}
+            stim={stimSpan}
+            title="Inward current"
+            yMax={PARAMS.gCl + 1}
+          />
+          <LinePlot
+            t={lead.trace.t}
+            series={[{ label: "Vm", values: lead.trace.vm, color: pal.ink }]}
+            cursor={tau}
+            tMax={1600}
+            stim={stimSpan}
+            title="Membrane potential"
+            yMax={1}
+            format={(v) => `${Math.round(PARAMS.vRestMv + (PARAMS.vRevMv - PARAMS.vRestMv) * v)} mV`}
+          />
+          <SpikeRaster rows={[{ label: lead.receptor, spikes: lead.trace.spikes }]} cursor={tau} tMax={1600} stim={stimSpan} />
+        </div>
+      ) : (
+        <p className="small muted">No receptor responds at this concentration. Raise the concentration slider above.</p>
+      )}
+    </div>
   );
 }

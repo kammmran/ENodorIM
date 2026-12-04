@@ -45,7 +45,7 @@ const SEED_IDS = new Set([
   "s-carvone",
 ]);
 
-export function ConcentrationSlider({ odorantId }: { odorantId?: string }) {
+export function ConcentrationSlider({ odorantId, compact = false }: { odorantId?: string; compact?: boolean }) {
   const { odorantIndex } = useData();
   const storeOdorantId = useStore((s) => s.odorantId);
   const logConc = useStore((s) => s.logConc);
@@ -56,7 +56,7 @@ export function ConcentrationSlider({ odorantId }: { odorantId?: string }) {
   const sorp = airFromMucusMolar(conc, od?.physics, sniffRegime);
   return (
     <div className="field">
-      <label htmlFor="conc">Odorant concentration (mucus / assay)</label>
+      <label htmlFor="conc">Concentration</label>
       <div className="range-row">
         <input
           id="conc"
@@ -70,18 +70,18 @@ export function ConcentrationSlider({ odorantId }: { odorantId?: string }) {
         />
         <output htmlFor="conc">{formatConc(conc)}</output>
       </div>
-      <span className="hint">
-        Log scale, 10 nM–10 mM in liquid phase.
-        {sorp && (
-          <>
-            {" "}
-            Implies ~<strong>{formatPpm(sorp.airPpm)}</strong> in inhaled air (log K<sub>air/mucus</sub> ={" "}
-            {od!.physics!.log_kam.toFixed(2)}, {Math.round(sorp.cleftRetention * 100)}% cleft delivery
-            {sorp.odtRatio !== null && `, ${sorp.odtRatio >= 1 ? `${sorp.odtRatio.toPrecision(2)}× above` : `${(1 / sorp.odtRatio).toPrecision(2)}× below`} human ODT`}
-            {sorp.exceedsVaporSaturation && " · exceeds 25 °C saturated headspace"}).
-          </>
-        )}
-      </span>
+      {!compact && (
+        <span className="hint">
+          {sorp ? (
+            <>
+              ~{formatPpm(sorp.airPpm)} in air · {Math.round(sorp.cleftRetention * 100)}% cleft delivery
+              {sorp.exceedsVaporSaturation && " · above 25 °C vapor limit"}
+            </>
+          ) : (
+            "10 nM – 10 mM liquid-phase assay concentration"
+          )}
+        </span>
+      )}
     </div>
   );
 }
@@ -231,18 +231,18 @@ export function ModifierNotes({ profile }: { profile: PersonProfile }) {
 export function ThemeToggle() {
   const theme = useStore((s) => s.theme);
   const setTheme = useStore((s) => s.setTheme);
-  const opts: { v: Theme; l: string }[] = [
-    { v: "system", l: "Auto" },
-    { v: "light", l: "Light" },
-    { v: "dark", l: "Dark" },
-  ];
+  const order: Theme[] = ["system", "light", "dark"];
+  const labels: Record<Theme, string> = { system: "Theme: Auto", light: "Theme: Light", dark: "Theme: Dark" };
+  const next = order[(order.indexOf(theme) + 1) % order.length];
   return (
-    <div className="theme-toggle" role="group" aria-label="Colour theme">
-      {opts.map((o) => (
-        <button key={o.v} aria-pressed={theme === o.v} onClick={() => setTheme(o.v)}>
-          {o.l}
-        </button>
-      ))}
-    </div>
+    <button
+      type="button"
+      className="theme-btn"
+      onClick={() => setTheme(next)}
+      title="Switch colour theme (Auto → Light → Dark)"
+      aria-label={`Colour theme (${labels[theme]}). Click to switch.`}
+    >
+      {labels[theme]}
+    </button>
   );
 }

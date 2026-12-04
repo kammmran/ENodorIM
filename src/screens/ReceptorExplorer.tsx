@@ -49,11 +49,10 @@ export function ReceptorExplorer({ gene }: { gene?: string }) {
   return (
     <div className="explorer">
       <div style={{ minWidth: 0 }}>
-        <h1>Receptor explorer</h1>
-        <p className="muted" style={{ maxWidth: "75ch" }}>
-          All {data.receptors.length} human odorant receptor names in the data, ordered by class and family (HGNC/HORDE nomenclature). Pick an
-          odorant to see which receptors respond, which were tested without a response, and which were never tested — no data is not the
-          same as no response.
+        <h1>Receptors</h1>
+        <p className="muted" style={{ maxWidth: "70ch" }}>
+          All {data.receptors.length} human odorant receptors ordered by family. Click any cell to inspect its 3D structure and
+          measured ligands — untested is shown separately from tested non-responders.
         </p>
         <div className="toolbar">
           <div className="field">
