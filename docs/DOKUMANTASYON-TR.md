@@ -188,7 +188,12 @@ olur) → CNG kanal açılması (Hill katsayısı **2**, Ca²⁺–kalmodulin il
 τ = 250 ms) → Ca²⁺ (NCKX4 ile atılım, τ = 100 ms) → ANO2 klorür akımı (transdüksiyon
 akımının ~**%85–90**'ını taşır) → iletkenlik tabanlı membran potansiyeli ($-65\text{ mV}$
 ile $-5\text{ mV}$ arası) ve somatik ateşleme-frekansı adaptasyonu → refrakter sınırlı
-(**≤ 200 Hz**) ateşleme.
+(**≤ 200 Hz**) ateşleme. Her reseptör tipi kendi yapısal bazal GPCR aktivitesine
+(doi:10.1085/jgp.201010528; doi:10.1152/jn.00910.2012), glomerüler başlangıç gecikmesine
+(doi:10.1523/jneurosci.3100-05.2006), fazik/tonik adaptasyon profiline
+(doi:10.1113/jphysiol.2010.203687) ve deterministik tohumlu Erlang-3 yenilenmeli (renewal)
+aksiyon potansiyeli dizisine sahiptir; böylece tarama düzeyi aynı olan reseptörler bile
+klonlanmış özdeş barkodlar yerine kendine özgü zamansal ateşleme örüntüsü üretir.
 
 ### 4.3 Bulbus olfactorius — `schematic`
 

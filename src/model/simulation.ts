@@ -7,7 +7,7 @@ import { bulbLayout, lateralInhibition, populationSparseness, topShare, type Glo
 import { appraisalFactor, corticalFactor, detectionThresholdFactor, type PersonProfile } from "./modifiers";
 import { airFromMucusMolar, type SniffRegime, type SorptionState } from "./sorption";
 import { activationVector, type ReceptorActivation, type Stimulus } from "./stimulus";
-import { PARAMS, osnResponse, type StimulusWaveform, type Trace } from "./transduction";
+import { PARAMS, osnResponse, type KineticPhenotype, type StimulusWaveform, type Trace } from "./transduction";
 
 export const POC_REGIONS = ["aon", "tubercle", "piriform-frontal", "piriform-temporal", "amygdala", "entorhinal"] as const;
 export const DOWNSTREAM_REGIONS = ["ofc", "insula", "hippocampus", "amygdala-2", "hypothalamus"] as const;
@@ -23,6 +23,16 @@ export interface SimulationOptions {
   waveform?: StimulusWaveform;
 }
 
+export interface ReceptorRasterRow {
+  receptor: string;
+  a: number;
+  rate: number;
+  phenotype: KineticPhenotype;
+  /** First odor-evoked spike latency relative to stimOn (ms), if any. */
+  latencyMs: number | null;
+  spikes: number[];
+}
+
 export interface SimulationResult {
   conc: number;
   sorption: SorptionState | null;
@@ -33,6 +43,8 @@ export interface SimulationResult {
   antagonists: ReceptorActivation[];
   /** OSN trace for the strongest receptor (drives the transduction plots). */
   lead: { receptor: string; a: number; trace: Trace } | null;
+  /** Per-receptor OSN spike trains for the top responding receptor types. */
+  raster: ReceptorRasterRow[];
   /** Mean OSN firing rate (Hz) per receptor, aligned with `acts`. */
   rates: number[];
   bulbPos: GlomerulusPos[];
@@ -85,7 +97,7 @@ export function simulate(
   const acts = activationVector(stim, order, conc, profile, cases);
   const active = acts.filter((x) => x.a > 0).sort((p, q) => q.a - p.a || p.receptor.localeCompare(q.receptor));
   const antagonists = acts.filter((x) => x.state === "antagonist");
-  const rates = acts.map((x) => (x.a > 0 ? osnResponse(x.a, waveform).rate : 0));
+  const rates = acts.map((x) => (x.a > 0 ? osnResponse(x.a, waveform, x.receptor).rate : 0));
 
   const key = order.join(",");
   let bulbPos = layoutCache.get(key);
@@ -117,8 +129,21 @@ export function simulate(
   }
 
   const lead = active[0]
-    ? { receptor: active[0].receptor, a: active[0].a, trace: osnResponse(active[0].a, waveform).trace }
+    ? { receptor: active[0].receptor, a: active[0].a, trace: osnResponse(active[0].a, waveform, active[0].receptor).trace }
     : null;
+
+  const raster: ReceptorRasterRow[] = active.slice(0, 12).map((x) => {
+    const { trace, rate } = osnResponse(x.a, waveform, x.receptor);
+    const firstEvoked = trace.spikes.find((s) => s >= trace.stimOn);
+    return {
+      receptor: x.receptor,
+      a: x.a,
+      rate,
+      phenotype: trace.phenotype ?? "phasic-tonic",
+      latencyMs: firstEvoked !== undefined ? firstEvoked - trace.stimOn : null,
+      spikes: trace.spikes,
+    };
+  });
 
   return {
     conc,
@@ -127,6 +152,7 @@ export function simulate(
     active,
     antagonists,
     lead,
+    raster,
     rates,
     bulbPos,
     bulbIn,

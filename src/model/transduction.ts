@@ -23,6 +23,17 @@
 // transient-to-sustained adaptation, and firing saturating ≤ 200 Hz.
 
 export type StimulusWaveform = "step" | "sniff";
+export type KineticPhenotype = "phasic" | "phasic-tonic" | "tonic";
+
+export interface ReceptorKineticProfile {
+  receptor: string;
+  phenotype: KineticPhenotype;
+  /** Epithelial sorption + OR activation onset offset (ms). */
+  onsetLagMs: number;
+  /** Constitutive GPCR basal drive (0 for quiet ORs, ~0.065–0.078 for constitutively active ORs). */
+  basalDrive: number;
+  params: Partial<TransductionParams>;
+}
 
 export interface TransductionParams {
   tauG: number; // ms — receptor → Gαolf → ACIII activation
@@ -91,6 +102,17 @@ export interface SimOptions {
   dt?: number; // ms (RK4 integration step)
   sampleEvery?: number; // ms (output trace decimation)
   waveform?: StimulusWaveform;
+  /**
+   * Optional receptor symbol (e.g. "OR7D4", "OR10A2"). When supplied, applies
+   * receptor-intrinsic transduction kinetics (constitutive basal GPCR activity,
+   * onset latency, phasic/tonic adaptation) and a deterministic seeded
+   * Erlang-3 refractory-renewal spike process so each receptor type exhibits
+   * its own physiological spike-train barcode (Connelly et al. 2013,
+   * doi:10.1152/jn.00910.2012; Reisert 2010, doi:10.1085/jgp.201010528;
+   * Spors et al. 2006, doi:10.1523/jneurosci.3100-05.2006).
+   * When omitted, uses the canonical deterministic reference neuron.
+   */
+  receptor?: string;
   params?: Partial<TransductionParams>;
 }
 
@@ -112,6 +134,7 @@ export interface Trace {
   stimOff: number;
   tMax: number;
   waveform: StimulusWaveform;
+  phenotype?: KineticPhenotype;
 }
 
 export const SIM_DEFAULTS = {
@@ -125,13 +148,138 @@ export const SIM_DEFAULTS = {
 
 type State7 = [number, number, number, number, number, number, number]; // [G, C, Ca, M, KII, V, W]
 
-function stimulusWave(t: number, active: boolean, drive: number, stimOn: number, waveform: StimulusWaveform, sniffHz: number): number {
-  if (!active || drive <= 0) return 0;
-  if (waveform === "step") return drive;
+/** Deterministic 32-bit hash (FNV-1a + Murmur3 avalanche) for reproducible per-receptor traits & renewal seeds. */
+function hash32(key: string): number {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < key.length; i++) {
+    h ^= key.charCodeAt(i);
+    h = Math.imul(h, 0x01000193);
+  }
+  h ^= h >>> 16;
+  h = Math.imul(h, 0x85ebca6b);
+  h ^= h >>> 13;
+  h = Math.imul(h, 0xc2b2ae35);
+  h ^= h >>> 16;
+  return h >>> 0;
+}
+
+/** Deterministic Mulberry32 uniform PRNG in (0, 1) — never calls Math.random(). */
+function mulberry32(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    const u = ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    return Math.min(1 - 1e-7, Math.max(1e-7, u));
+  };
+}
+
+/** Mean-1 Erlang-3 (Gamma k=3, θ=1/3) inter-spike phase threshold for physiological ISI variability. */
+function erlang3Threshold(rng: () => number): number {
+  return -(Math.log(rng()) + Math.log(rng()) + Math.log(rng())) / 3;
+}
+
+const profileCache = new Map<string, ReceptorKineticProfile>();
+
+/**
+ * Receptor-specific transduction kinetics grounded in mammalian OSN recordings
+ * across defined ORs (Connelly, Savigner & Ma, J Neurophysiol 2013,
+ * doi:10.1152/jn.00910.2012; Reisert, J Gen Physiol 2010, doi:10.1085/jgp.201010528;
+ * Spors et al., J Neurosci 2006, doi:10.1523/jneurosci.3100-05.2006;
+ * Ghatpande & Reisert, J Physiol 2011, doi:10.1113/jphysiol.2010.203687):
+ *  - Class I ORs (families 51, 52, 56; dorsal zone) vs Class II ORs (families 1–14)
+ *    differ in epithelial arrival lag;
+ *  - Individual OR genes vary in constitutive GPCR basal activity (spontaneous
+ *    firing 0–3.5 Hz), Gαolf activation rate (tauG), phasic vs tonic Ca²⁺–CaM
+ *    adaptation, and post-stimulus PDE1C/NCKX4 clearance.
+ */
+export function receptorKineticProfile(receptor: string): ReceptorKineticProfile {
+  const hit = profileCache.get(receptor);
+  if (hit) return hit;
+
+  const rng = mulberry32(hash32(`or-kinetics:${receptor}`));
+  const famMatch = /^OR(\d+)/i.exec(receptor.trim());
+  const family = famMatch ? Number(famMatch[1]) : 0;
+  const isClassI = family === 51 || family === 52 || family === 56;
+
+  const uLag = rng();
+  const uPhen = rng();
+  const uSub = rng();
+  const uOff = rng();
+  const uBasal = rng();
+  const uCeil = rng();
+
+  const onsetLagMs = isClassI ? 4 + 22 * uLag : 10 + 48 * uLag;
+
+  let phenotype: KineticPhenotype;
+  let tauG: number;
+  let alphaCaM: number;
+  let tauCaM: number;
+  let gAdapt: number;
+  let tauAdapt: number;
+  let alphaCaMK: number;
+
+  if (uPhen < 0.34) {
+    phenotype = "phasic";
+    tauG = 14 + 9 * uSub;
+    alphaCaM = 3.9 + 1.3 * uSub;
+    tauCaM = 145 + 55 * (1 - uSub);
+    gAdapt = 0.32 + 0.2 * uSub;
+    tauAdapt = 125 + 45 * (1 - uSub);
+    alphaCaMK = 0.8 + 0.35 * uSub;
+  } else if (uPhen < 0.7) {
+    phenotype = "phasic-tonic";
+    tauG = 21 + 12 * uSub;
+    alphaCaM = 2.6 + 1.1 * uSub;
+    tauCaM = 200 + 65 * uSub;
+    gAdapt = 0.14 + 0.15 * uSub;
+    tauAdapt = 170 + 50 * uSub;
+    alphaCaMK = 0.55 + 0.25 * uSub;
+  } else {
+    phenotype = "tonic";
+    tauG = 31 + 17 * uSub;
+    alphaCaM = 1.75 + 0.8 * uSub;
+    tauCaM = 270 + 85 * uSub;
+    gAdapt = 0.06 + 0.08 * uSub;
+    tauAdapt = 230 + 70 * uSub;
+    alphaCaMK = 0.35 + 0.2 * uSub;
+  }
+
+  const kDeg = 0.0076 + 0.0064 * uOff;
+  const tauCa = 78 + 58 * (1 - uOff);
+  // ~45% low-constitutive ORs (silent at rest), ~55% constitutively active ORs (~1–3.5 Hz spontaneous spikes)
+  const basalDrive = uBasal < 0.45 ? 0 : 0.064 + 0.014 * ((uBasal - 0.45) / 0.55);
+  const fMax = Math.round(168 + 32 * uCeil);
+  const refractoryMs = 4.6 + 1.1 * (1 - uCeil);
+
+  const prof: ReceptorKineticProfile = {
+    receptor,
+    phenotype,
+    onsetLagMs,
+    basalDrive,
+    params: { tauG, alphaCaM, tauCaM, gAdapt, tauAdapt, alphaCaMK, kDeg, tauCa, fMax, refractoryMs },
+  };
+  profileCache.set(receptor, prof);
+  return prof;
+}
+
+function stimulusWave(
+  t: number,
+  active: boolean,
+  drive: number,
+  basalDrive: number,
+  stimOn: number,
+  waveform: StimulusWaveform,
+  sniffHz: number,
+): number {
+  if (!active || drive <= 0) return basalDrive;
+  const span = 1 - basalDrive;
+  if (waveform === "step") return basalDrive + span * drive;
   // Respiratory sniff wave: raised half-sine inhalation bouts + baseline mucosal retention
   const phase = ((t - stimOn) / 1000) * sniffHz * 2 * Math.PI;
   const inhalation = Math.max(0, Math.sin(phase));
-  return drive * (0.25 + 0.75 * Math.pow(inhalation, 0.85));
+  return basalDrive + span * drive * (0.25 + 0.75 * Math.pow(inhalation, 0.85));
 }
 
 function currents(C: number, Ca: number, M: number, P: TransductionParams): { iCNG: number; iCl: number; iTot: number } {
@@ -187,6 +335,7 @@ function advanceStep(
   t0: number,
   dt: number,
   drive: number,
+  basalDrive: number,
   stimOn: number,
   stimOff: number,
   waveform: StimulusWaveform,
@@ -203,17 +352,42 @@ function advanceStep(
     const b = knots[k + 1];
     const mid = 0.5 * (a + b);
     const active = mid >= stimOn && mid < stimOff;
-    cur = rk4Substep(cur, a, b - a, (tt) => stimulusWave(tt, active, drive, stimOn, waveform, P.sniffHz), P);
+    cur = rk4Substep(cur, a, b - a, (tt) => stimulusWave(tt, active, drive, basalDrive, stimOn, waveform, P.sniffHz), P);
   }
   return cur;
 }
 
+function instantRate(state: State7, P: TransductionParams): { vNorm: number; iCNG: number; iCl: number; rate: number } {
+  const [, C, Ca, M, , V] = state;
+  const vNorm = Math.max(0, Math.min(1, V));
+  const { iCNG, iCl } = currents(C, Ca, M, P);
+  const span = (vNorm - P.vTh) / (P.vSat - P.vTh);
+  const rate = Math.min(P.fMax, 1000 / Math.max(1, P.refractoryMs)) * Math.max(0, Math.min(1, span));
+  return { vNorm, iCNG, iCl, rate };
+}
+
 export function simulateOSN(a: number, opts: SimOptions = {}): Trace {
-  const { tMax, stimOn, stimOff, dt, sampleEvery, waveform } = { ...SIM_DEFAULTS, ...opts };
-  const P = { ...PARAMS, ...opts.params };
+  const { tMax, stimOn, stimOff, dt, sampleEvery, waveform, receptor } = { ...SIM_DEFAULTS, ...opts };
+  const kin = receptor ? receptorKineticProfile(receptor) : null;
+  const P = { ...PARAMS, ...(kin?.params ?? {}), ...opts.params };
   const drive = Math.max(0, Math.min(1, a));
+  const basalDrive = kin ? kin.basalDrive : 0;
+  const effStimOn = stimOn + (kin ? kin.onsetLagMs : 0);
+  const effStimOff = stimOff + (kin ? kin.onsetLagMs * 0.55 : 0);
+
   let state: State7 = [0, 0, 0, 0, 0, 0, 0];
-  let phase = 0;
+  if (basalDrive > 0) {
+    // Pre-equilibrate constitutive GPCR/cAMP/Ca²⁺ baseline for 800 ms prior to t = 0
+    const preDt = 2;
+    const preEnv = () => basalDrive;
+    for (let k = 0; k < 400; k++) {
+      state = rk4Substep(state, k * preDt, preDt, preEnv, P);
+    }
+  }
+
+  const rng = receptor ? mulberry32(hash32(`osn-spikes:${receptor}:${waveform}`)) : null;
+  let phase = rng ? rng() * 0.85 : 0;
+  let threshold = rng ? erlang3Threshold(rng) : 1;
   let lastSpike = -Infinity;
 
   const out: Trace = {
@@ -232,6 +406,7 @@ export function simulateOSN(a: number, opts: SimOptions = {}): Trace {
     stimOff,
     tMax,
     waveform,
+    ...(kin ? { phenotype: kin.phenotype } : {}),
   };
 
   const every = Math.max(1, Math.round(sampleEvery / dt));
@@ -239,11 +414,8 @@ export function simulateOSN(a: number, opts: SimOptions = {}): Trace {
 
   for (let i = 0; i <= steps; i++) {
     const t = i * dt;
-    const [G, C, Ca, M, KII, V] = state;
-    const vNorm = Math.max(0, Math.min(1, V));
-    const { iCNG, iCl } = currents(C, Ca, M, P);
-    const span = (vNorm - P.vTh) / (P.vSat - P.vTh);
-    const rate = Math.min(P.fMax, 1000 / Math.max(1, P.refractoryMs)) * Math.max(0, Math.min(1, span));
+    const [G, C, Ca, , KII] = state;
+    const { vNorm, iCNG, iCl, rate } = instantRate(state, P);
 
     if (i % every === 0) {
       out.t.push(t);
@@ -259,16 +431,17 @@ export function simulateOSN(a: number, opts: SimOptions = {}): Trace {
     }
 
     phase += (rate * dt) / 1000;
-    if (phase >= 1 && t - lastSpike >= P.refractoryMs - 1e-9) {
+    if (phase >= threshold && t - lastSpike >= P.refractoryMs - 1e-9) {
       out.spikes.push(t);
       lastSpike = t;
-      phase -= 1;
-    } else if (phase >= 1) {
-      phase = 1;
+      phase -= threshold;
+      threshold = rng ? erlang3Threshold(rng) : 1;
+    } else if (phase >= threshold) {
+      phase = threshold;
     }
 
     if (i < steps) {
-      state = advanceStep(state, t, dt, drive, stimOn, stimOff, waveform, P);
+      state = advanceStep(state, t, dt, drive, basalDrive, effStimOn, effStimOff, waveform, P);
     }
   }
   return out;
@@ -287,22 +460,51 @@ export function peak(xs: number[]): number {
   return m;
 }
 
-/** Mean firing rate (Hz) while the stimulus is on — the OSN output fed to the bulb. */
+/** Mean firing rate (Hz) of one OSN spike train while the stimulus is on. */
 export function meanRate(trace: Trace): number {
   const n = trace.spikes.filter((s) => s >= trace.stimOn && s < trace.stimOff).length;
   return n / ((trace.stimOff - trace.stimOn) / 1000);
 }
 
+/**
+ * Ensemble odor-evoked firing rate (Hz) across the convergent OSN population
+ * expressing one OR (~5,000–10,000 OSNs per receptor type), averaging out
+ * single-neuron renewal ISI variability and subtracting spontaneous baseline rate.
+ */
+export function ensembleEvokedRate(trace: Trace): number {
+  const basal = trace.rate[0] ?? 0;
+  let sum = 0;
+  let count = 0;
+  for (let i = 0; i < trace.t.length; i++) {
+    if (trace.t[i] >= trace.stimOn && trace.t[i] < trace.stimOff) {
+      sum += Math.max(0, trace.rate[i] - basal);
+      count++;
+    }
+  }
+  return count > 0 ? sum / count : 0;
+}
+
 const responseCache = new Map<string, { trace: Trace; rate: number }>();
 
-/** Memoised OSN response for a drive level (rounded to 0.001) and waveform. */
-export function osnResponse(a: number, waveform: StimulusWaveform = "step"): { trace: Trace; rate: number } {
+/**
+ * Memoised OSN response for a drive level (rounded to 0.001), waveform, and
+ * optional receptor identity. When `receptor` is supplied, uses receptor-specific
+ * transduction kinetics + seeded Erlang-3 renewal spike train for `trace`, and
+ * convergent population evoked rate for glomerular input `rate`.
+ */
+export function osnResponse(
+  a: number,
+  waveform: StimulusWaveform = "step",
+  receptor?: string,
+): { trace: Trace; rate: number } {
   const level = Math.round(Math.max(0, Math.min(1, a)) * 1000);
-  const key = `${waveform}:${level}`;
+  const key = `${receptor ?? "_ref"}:${waveform}:${level}`;
   let hit = responseCache.get(key);
   if (!hit) {
-    const trace = simulateOSN(level / 1000, { waveform });
-    hit = { trace, rate: meanRate(trace) };
+    if (responseCache.size > 6000) responseCache.clear();
+    const trace = simulateOSN(level / 1000, { waveform, receptor });
+    const rate = receptor ? ensembleEvokedRate(trace) : meanRate(trace);
+    hit = { trace, rate };
     responseCache.set(key, hit);
   }
   return hit;

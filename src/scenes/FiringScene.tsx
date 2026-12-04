@@ -1,9 +1,10 @@
-import { osnResponse } from "../model/transduction";
 import { Label, SchematicBadge, VB, type SceneProps } from "./common";
 import { polylineAt, type Pt } from "./geometry";
 
 // Action potentials travel to the bulb; the raster shows one model neuron per
-// responding receptor type. Termination mechanisms light up after the stimulus.
+// responding receptor type, each with its own receptor-intrinsic onset latency,
+// phasic/tonic adaptation kinetics, constitutive basal activity, and renewal ISI
+// spike timing. Termination mechanisms light up after the stimulus.
 
 const AXON: Pt[] = [[96, 228], [96, 296], [124, 328], [786, 328]];
 const SPEED = 0.55; // px per ms (display only)
@@ -11,11 +12,12 @@ const SPEED = 0.55; // px per ms (display only)
 export function FiringScene({ tau, sim, reduced, pal }: SceneProps) {
   const t = reduced ? 1600 : tau;
   const lead = sim.lead;
-  const rows = sim.active.slice(0, 8).map((x) => ({ r: x.receptor, spikes: osnResponse(x.a).trace.spikes }));
+  const rows = sim.raster.slice(0, 8);
   const stimOn = 100, stimOff = 1100, tMax = 1600;
   const rx0 = 470, rx1 = 780, ry0 = 72, rh = 24;
   const X = (ms: number) => rx0 + (ms / tMax) * (rx1 - rx0);
-  const leadSpikes = lead ? osnResponse(lead.a).trace.spikes : [];
+  const leadSpikes = lead ? lead.trace.spikes : [];
+  const isSniff = lead?.trace.waveform === "sniff";
   // Every 4th spike, so the axon reads as a travelling train rather than a solid band.
   const pulses = leadSpikes
     .filter((s, i) => i % 4 === 0 && s <= t)
@@ -66,12 +68,12 @@ export function FiringScene({ tau, sim, reduced, pal }: SceneProps) {
       </text>
       <rect x={X(stimOn)} y={ry0 - 10} width={X(stimOff) - X(stimOn)} height={Math.max(1, rows.length) * rh} fill={pal.surface2} />
       <text x={X(stimOn) + 4} y={ry0 - 13} fontSize={9.5} fill={pal.ink2}>
-        odorant present
+        {isSniff ? "odorant present (2.5 Hz sniff pulses)" : "odorant present"}
       </text>
       {rows.map((row, k) => (
-        <g key={row.r} transform={`translate(0 ${ry0 + k * rh})`}>
+        <g key={row.receptor} transform={`translate(0 ${ry0 + k * rh})`}>
           <text x={rx0 - 8} y={4} fontSize={10.5} textAnchor="end" fontFamily="var(--font-mono)" fill={pal.ink}>
-            {row.r}
+            {row.receptor}
           </text>
           {row.spikes
             .filter((s) => s <= t)

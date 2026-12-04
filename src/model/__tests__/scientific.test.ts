@@ -215,6 +215,42 @@ describe("Stages 2–3: RK4 biophysical OSN convergence, cAMP adaptation & sniff
     expect(sniffTr.spikes.length).toBeGreaterThan(0);
     expect(sniffTr.spikes.length).toBeLessThan(stepTr.spikes.length);
   });
+
+  it("generates distinct, reproducible spike-train barcodes for each receptor type even at equal screening drive", () => {
+    // Androstenone has 1 dose-response agonist (OR7D4) + many screening-only agonists sharing a = 0.5
+    // (OR10A2, OR10Q1, OR1A2, OR1M1, OR1S2, OR2M5, OR4A4P). Every receptor row must have its own
+    // physiological spike barcode, onset latency, and refractory-renewal ISI variability.
+    const run1 = simulate(stim("androstenone"), order, 1e-4, DEFAULT_PROFILE, cases);
+    const run2 = simulate(stim("androstenone"), order, 1e-4, DEFAULT_PROFILE, cases);
+    const top8 = run1.raster.slice(0, 8);
+    expect(top8.length).toBe(8);
+
+    // Pairwise distinct spike-train barcodes across all 8 receptors
+    const signatures = new Set(top8.map((r) => r.spikes.map((s) => s.toFixed(1)).join(",")));
+    expect(signatures.size).toBe(8);
+
+    // Spans multiple kinetic phenotypes and distinct first-spike latencies among equal-drive (a = 0.5) ORs
+    const equalDrive = top8.filter((r) => Math.abs(r.a - 0.5) < 1e-6);
+    expect(equalDrive.length).toBeGreaterThanOrEqual(6);
+    const latencies = new Set(equalDrive.map((r) => r.latencyMs));
+    expect(latencies.size).toBeGreaterThanOrEqual(4);
+    const phenotypes = new Set(run1.raster.map((r) => r.phenotype));
+    expect(phenotypes.size).toBeGreaterThanOrEqual(2);
+
+    // Every receptor obeys absolute refractory floor (>= 4.5 ms) and exhibits non-clockwork ISI variability
+    for (const row of top8) {
+      const evoked = row.spikes.filter((s) => s >= 100 && s < 1100);
+      expect(evoked.length).toBeGreaterThan(5);
+      const isis = evoked.slice(1).map((s, i) => s - evoked[i]);
+      expect(Math.min(...isis)).toBeGreaterThanOrEqual(4.5);
+      const meanIsi = isis.reduce((a, b) => a + b, 0) / isis.length;
+      const sdIsi = Math.sqrt(isis.reduce((a, b) => a + (b - meanIsi) ** 2, 0) / isis.length);
+      expect(sdIsi / meanIsi).toBeGreaterThan(0.12);
+    }
+
+    // 100% deterministic across repeated runs (safe for timeline scrubbing)
+    expect(run1.raster.map((r) => r.spikes)).toEqual(run2.raster.map((r) => r.spikes));
+  });
 });
 
 describe("Stages 4–6: divisive bulbar normalisation & piriform concentration invariance", () => {

@@ -101,7 +101,7 @@ export const STAGE_TEXT: Record<StageId, StageText> = {
           is anoctamin 2 (ANO2, TMEM16B) (<Cite doi={RZ} />).
         </li>
         <li>
-          The plots on the right come from a 6-state biophysical ODE model integrated by 4th-order Runge–Kutta (<Cite doi="10.1073/pnas.0504099102" />;{" "}
+          The plots on the right come from a 7-state biophysical ODE model integrated by 4th-order Runge–Kutta (<Cite doi="10.1073/pnas.0504099102" />;{" "}
           <Cite doi="10.1038/srep01251" />; <Cite doi={RZ} />), including Ca²⁺–CaM stimulation of PDE1C, CaMKII feedback on ACIII,
           and conductance-based membrane potential (−65 mV to −5 mV).
         </li>
@@ -126,8 +126,10 @@ export const STAGE_TEXT: Record<StageId, StageText> = {
         <li>Higher concentrations give shorter delays and higher firing rates; neurons saturate within about 2 log units above threshold.</li>
         <li>Without NCKX4, response termination is prolonged by up to several seconds (mouse).</li>
         <li>
-          The raster shows one model neuron per responding receptor type, each driven by its own activation (schematic). All from{" "}
-          <Cite doi={RZ} />.
+          The raster shows one model neuron per responding receptor type, each with its own receptor-intrinsic onset latency,
+          phasic/tonic adaptation profile, constitutive GPCR basal activity, and stochastic refractory-renewal spike timing (schematic;{" "}
+          <Cite doi="10.1152/jn.00910.2012" />; <Cite doi="10.1085/jgp.201010528" />; <Cite doi="10.1523/jneurosci.3100-05.2006" />;{" "}
+          <Cite doi="10.1113/jphysiol.2010.203687" />).
         </li>
       </ul>
     ),

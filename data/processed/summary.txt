@@ -558,7 +558,7 @@ MOST BROADLY TUNED (reference allele, >= 20 molecules tested)
 ------------------------------------------------------------------------------
 REFERENCES
 ------------------------------------------------------------------------------
-70 references; unresolved DOIs: 0 []
+74 references; unresolved DOIs: 0 []
    10.1007/s10822-014-9747-x           Mobley & Guthrie       2014  FreeSolv: a database of experimental and calculated hydration free ene
    10.1016/j.cell.2025.12.017          Wang et al.            2026  Structural decoding of reversible covalent linkage of odorants in huma
    10.1016/j.cell.2025.12.018          Han et al.             2026  Mechanistic insights into fatty acid odor detection mediated by class 
@@ -578,6 +578,7 @@ REFERENCES
    10.1073/pnas.1813230116             Singh et al.           2019  Competitive binding predicts nonlinear responses of olfactory receptor
    10.1073/pnas.2101209118             Iravani et al.         2021  The human olfactory bulb processes odor valence representation and cue
    10.1073/pnas.2116576119             Mayhew et al.          2022  Transport features predict if a molecule is odorous
+   10.1085/jgp.201010528               Reisert                2010  Origin of basal activity in mammalian olfactory receptor neurons
    10.1085/jgp.201110645               Reisert & Zhao         2011  Response kinetics of olfactory receptor neurons and the implications i
    10.1093/chemse/bjr094               Abraham et al.         2012  An Algorithm for 353 Odor Detection Thresholds in Humans
    10.1093/chemse/bjs049               McRae et al.           2012  Genetic Variation in the Odorant Receptor OR2J3 Is Associated with the
@@ -586,15 +587,18 @@ REFERENCES
    10.1093/nar/gkad886                 Lalis et al.           2024  M2OR: a database of olfactory receptor–odorant pairs for understanding
    10.1093/nar/gkae1010                The UniProt Consortium 2025  UniProt: the Universal Protein Knowledgebase in 2025
    10.1093/nar/gkae1065                Herrera et al.         2025  GPCRdb in 2025: adding odorant receptors, data mapper, structure simil
+   10.1113/jphysiol.2010.203687        Ghatpande & Reisert    2011  Olfactory receptor neuron responses coding for rapid odour sampling
    10.1126/science.1080376             Spehr et al.           2003  Identification of a Testicular Odorant Receptor Mediating Human Sperm 
    10.1126/science.aal2014             Keller et al.          2017  Predicting human olfactory perception from chemical features of odor m
    10.1126/science.aat6904             Bolding & Franks       2018  Recurrent cortical circuits implement concentration-invariant odor cod
    10.1126/science.abg3067             Orecchioni et al.      2022  Olfactory receptor 2 in vascular macrophages drives atherosclerosis by
    10.1126/science.ade4401             Lee et al.             2023  A principal odor map unifies diverse tasks in olfactory perception
+   10.1152/jn.00910.2012               Connelly et al.        2013  Spontaneous and sensory-evoked activity in mouse olfactory sensory neu
    10.1186/2044-7248-1-22              Eriksson et al.        2012  A genetic variant near olfactory receptor genes influences cilantro pr
    10.1186/s12868-016-0287-2           Keller & Vosshall      2016  Olfactory perception of chemically diverse molecules
    10.1371/journal.pbio.0050284        Menashe et al.         2007  Genetic Elucidation of Human Hyperosmia to Isovaleric Acid
    10.1371/journal.pone.0002640        Maresh et al.          2008  Principles of Glomerular Organization in the Human Olfactory Bulb – Im
+   10.1523/jneurosci.3100-05.2006      Spors et al.           2006  Temporal Dynamics and Latency Patterns of Receptor Neuron Input to the
    10.1523/jneurosci.3736-13.2014      Scott et al.           2014  Tuning to Odor Solubility and Sorption Pattern in Olfactory Epithelial
    10.18632/oncotarget.16977           Martinez et al.        2017  Different patterns of age-related central olfactory decline in men and
    10.7554/elife.34958                 Reddy et al.           2018  Antagonism in olfactory receptor neurons and its implications for the 
@@ -608,7 +612,7 @@ GENOTYPE CASES (alleles compared within one paper)
    OR10G4 × guaiacol (curated) [10.1038/nn.3598]: reference: agonist EC50 0.0398 µM; APT (2 aa): agonist EC50 0.02 µM; VLT (5 aa): agonist EC50 3.16 µM; ALI (8 aa): non_agonist
 
 PREDICTION INDEX (Phase 2 nearest-neighbour baseline)
-   hold-one-out over 142 molecules with enough ground truth: top-ranked prediction correct 62% of the time (n = 138); precision 0.48, recall 0.13 at score >= 0.5
+   hold-one-out over 142 molecules with enough ground truth: top-ranked prediction correct 60% of the time (n = 138); precision 0.48, recall 0.13 at score >= 0.5
    receptor reference set: 654 molecules, 1306 measured agonist pairs (median 4 receptors tested per molecule)
    descriptor reference set: 3522 molecules with expert odor labels
    fingerprints: 1044 KiB (2048-bit Morgan, radius 2, chirality on)

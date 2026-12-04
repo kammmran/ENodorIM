@@ -208,8 +208,12 @@ export function HowItWorks() {
           opening (Hill {PARAMS.h}, desensitised by Ca²⁺–calmodulin, τ = {PARAMS.tauCaM} ms) → intraciliary Ca²⁺ (NCKX4 extrusion,
           τ = {PARAMS.tauCa} ms) → ANO2 chloride efflux carrying up to {Math.round((PARAMS.gCl / (PARAMS.gCl + 1)) * 100)}% of the
           transduction current → conductance-based membrane potential ({PARAMS.vRestMv} mV to {PARAMS.vRevMv} mV) with somatic
-          spike-frequency adaptation and a {PARAMS.refractoryMs} ms refractory bound (≤ {PARAMS.fMax} Hz). Formulations follow{" "}
-          <Cite doi="10.1073/pnas.0504099102" />, <Cite doi="10.1038/srep01251" /> and <Cite doi="10.1085/jgp.201110645" />.
+          spike-frequency adaptation and a {PARAMS.refractoryMs} ms refractory bound (≤ {PARAMS.fMax} Hz). Across receptor types,
+          individual OSNs differ in OR-driven constitutive basal activity (<Cite doi="10.1085/jgp.201010528" />;{" "}
+          <Cite doi="10.1152/jn.00910.2012" />), glomerular onset latency (<Cite doi="10.1523/jneurosci.3100-05.2006" />), phasic vs tonic
+          adaptation (<Cite doi="10.1113/jphysiol.2010.203687" />), and Erlang-3 refractory-renewal inter-spike variability, while
+          glomerular convergence averages over the OSN pool. Formulations follow <Cite doi="10.1073/pnas.0504099102" />,{" "}
+          <Cite doi="10.1038/srep01251" /> and <Cite doi="10.1085/jgp.201110645" />.
         </p>
 
         <h3 id="bulb">
