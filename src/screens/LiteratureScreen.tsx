@@ -79,25 +79,20 @@ export function LiteratureScreen() {
 
   return (
     <div>
-      <h1>Literature Intelligence</h1>
-      <p className="muted" style={{ maxWidth: "74ch" }}>
-        Search {data.references.length} verified primary publications, psychophysical atlases, and cryo-EM / functional assay
-        sources by molecule, human receptor gene, odor descriptor, author, or DOI.
-      </p>
-
+      <h1>Literature</h1>
       <div className="toolbar">
-        <div className="field" style={{ flex: 1, minWidth: 280 }}>
-          <label htmlFor="lit-search">Filter publications &amp; experimental evidence</label>
+        <div className="field" style={{ flex: 1, minWidth: 260 }}>
+          <label htmlFor="lit-search">Search {data.references.length} primary sources</label>
           <input
             id="lit-search"
             type="search"
-            placeholder="e.g. OR7D4, OR6A2, androstenone, vanillin, muscone, TRPM8, cryo-EM, Keller, Mainland…"
+            placeholder="Molecule, receptor gene, odor note, author, or DOI…"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
         </div>
         <div className="tiny muted" style={{ paddingBottom: 8 }}>
-          Showing <strong>{filtered.length}</strong> of {data.references.length} verified references
+          <strong>{filtered.length}</strong> / {data.references.length}
         </div>
       </div>
 

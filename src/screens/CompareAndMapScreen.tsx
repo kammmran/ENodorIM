@@ -151,19 +151,14 @@ export function CompareAndMapScreen() {
 
   return (
     <div>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap", marginBottom: 16 }}>
-        <div>
-          <h1 style={{ marginBottom: 4 }}>Molecular Comparison &amp; Odor Space Explorer</h1>
-          <p className="small muted" style={{ margin: 0 }}>
-            Compare enantiomers and structural analogues side-by-side, or explore 400 landmark odorants in joint chemical–perceptual space.
-          </p>
-        </div>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap", marginBottom: 14 }}>
+        <h1 style={{ margin: 0 }}>Compare &amp; Odor Map</h1>
         <Seg<"compare" | "map">
           label="Workspace mode"
           value={view}
           options={[
-            { value: "compare", label: "Side-by-side comparison" },
-            { value: "map", label: "2D Odor Space Map (400)" },
+            { value: "compare", label: "Side-by-side" },
+            { value: "map", label: "Odor Space Map (400)" },
           ]}
           onChange={setView}
         />
@@ -265,90 +260,98 @@ export function CompareAndMapScreen() {
                   )}
                 </div>
 
-                <dl className="kv">
-                  <dt>Active human ORs ({formatConc(conc)})</dt>
-                  <dd>
-                    <strong>{sim.active.length}</strong> of {sim.acts.filter((x) => x.state !== "untested").length} tested
-                  </dd>
-                  <dt>log P / log K(air/mucus)</dt>
-                  <dd className="mono tiny">
-                    {od.physics?.log_p.toFixed(2) ?? "–"} / {od.physics?.log_kam.toFixed(2) ?? "–"}
-                  </dd>
-                  <dt>Human threshold (air)</dt>
-                  <dd>{od.physics?.odt_ppm != null ? formatPpm(od.physics.odt_ppm) : "not measured"}</dd>
-                  <dt>CN V Trigeminal</dt>
-                  <dd>
-                    {trig.hasTrigeminal
-                      ? trig.channels.map((c) => `${c.channel} (${c.sensation})`).join(", ")
-                      : "Pure CN I olfactory"}
-                  </dd>
-                </dl>
+                <div className="tiny muted" style={{ marginBottom: 6 }}>
+                  <strong>{sim.active.length}</strong> active of {sim.acts.filter((x) => x.state !== "untested").length} tested human ORs at {formatConc(conc)}
+                </div>
+
+                <details className="more">
+                  <summary>Physicochemical &amp; trigeminal details</summary>
+                  <div className="body">
+                    <dl className="kv">
+                      <dt>log P / log K(air/mucus)</dt>
+                      <dd className="mono tiny">
+                        {od.physics?.log_p.toFixed(2) ?? "–"} / {od.physics?.log_kam.toFixed(2) ?? "–"}
+                      </dd>
+                      <dt>Human threshold (air)</dt>
+                      <dd>{od.physics?.odt_ppm != null ? formatPpm(od.physics.odt_ppm) : "not measured"}</dd>
+                      <dt>CN V Trigeminal</dt>
+                      <dd>
+                        {trig.hasTrigeminal
+                          ? trig.channels.map((c) => `${c.channel} (${c.sensation})`).join(", ")
+                          : "Pure CN I olfactory"}
+                      </dd>
+                    </dl>
+                  </div>
+                </details>
               </section>
             ))}
           </div>
 
-          {/* Shared Perceptual Notes & Differential Receptor Table */}
-          <section className="panel">
-            <div className="panel-title">
-              <div>
-                <h2>Shared vs. discriminating human receptors</h2>
-                <span className="tiny muted">
-                  Shared odor descriptors:{" "}
-                  <strong>{sharedWords.length > 0 ? sharedWords.join(", ") : "none (completely distinct odor profiles)"}</strong>
-                </span>
-              </div>
-              <Prov kind="measured" />
-            </div>
+          <div className="panel" style={{ padding: "12px 16px" }}>
+            <span className="tiny muted">Shared odor notes: </span>
+            <strong className="small">{sharedWords.length > 0 ? sharedWords.join(", ") : "none (distinct odor profiles)"}</strong>
+          </div>
 
-            {recDiffs.length > 0 ? (
-              <div className="table-scroll">
-                <table className="data">
-                  <thead>
-                    <tr>
-                      <th>Receptor</th>
-                      <th className="num">{odA.name} (A)</th>
-                      <th className="num">{odB.name} (B)</th>
-                      <th className="num">Δ (A − B)</th>
-                      <th>Selectivity</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {recDiffs.slice(0, 18).map((r) => (
-                      <tr key={r.receptor}>
-                        <td>
-                          <a className="mono" href={`#/receptors/${r.receptor}`}>
-                            {r.receptor}
-                          </a>
-                        </td>
-                        <td className="num mono">
-                          {r.stateA === "untested" ? <span className="muted">untested</span> : r.a.toFixed(2)}
-                        </td>
-                        <td className="num mono">
-                          {r.stateB === "untested" ? <span className="muted">untested</span> : r.b.toFixed(2)}
-                        </td>
-                        <td className="num mono">
-                          <strong style={{ color: Math.abs(r.delta) >= 0.25 ? "var(--accent)" : "var(--ink-2)" }}>
-                            {r.delta >= 0 ? `+${r.delta.toFixed(2)}` : r.delta.toFixed(2)}
-                          </strong>
-                        </td>
-                        <td className="tiny muted">
-                          {r.stateA === "untested" || r.stateB === "untested"
-                            ? "Tested on only one molecule — cannot compare"
-                            : r.delta > 0.2
-                              ? `Selective for ${odA.name}`
-                              : r.delta < -0.2
-                                ? `Selective for ${odB.name}`
-                                : "Co-activated by both"}
-                        </td>
+          {/* Collapsible Differential Receptor Table */}
+          <details className="disclosure">
+            <summary>
+              <span className="disclosure-title">Shared vs. discriminating human receptors</span>
+              <span className="disclosure-meta">
+                <span>{recDiffs.length} active ORs</span>
+                <Prov kind="measured" />
+              </span>
+            </summary>
+            <div className="disclosure-body">
+              {recDiffs.length > 0 ? (
+                <div className="table-scroll">
+                  <table className="data">
+                    <thead>
+                      <tr>
+                        <th>Receptor</th>
+                        <th className="num">{odA.name} (A)</th>
+                        <th className="num">{odB.name} (B)</th>
+                        <th className="num">Δ (A − B)</th>
+                        <th>Selectivity</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            ) : (
-              <p className="small muted">Neither molecule activates measured receptors at {formatConc(conc)}.</p>
-            )}
-          </section>
+                    </thead>
+                    <tbody>
+                      {recDiffs.slice(0, 18).map((r) => (
+                        <tr key={r.receptor}>
+                          <td>
+                            <a className="mono" href={`#/receptors/${r.receptor}`}>
+                              {r.receptor}
+                            </a>
+                          </td>
+                          <td className="num mono">
+                            {r.stateA === "untested" ? <span className="muted">untested</span> : r.a.toFixed(2)}
+                          </td>
+                          <td className="num mono">
+                            {r.stateB === "untested" ? <span className="muted">untested</span> : r.b.toFixed(2)}
+                          </td>
+                          <td className="num mono">
+                            <strong style={{ color: Math.abs(r.delta) >= 0.25 ? "var(--accent)" : "var(--ink-2)" }}>
+                              {r.delta >= 0 ? `+${r.delta.toFixed(2)}` : r.delta.toFixed(2)}
+                            </strong>
+                          </td>
+                          <td className="tiny muted">
+                            {r.stateA === "untested" || r.stateB === "untested"
+                              ? "Tested on only one molecule"
+                              : r.delta > 0.2
+                                ? `Selective for ${odA.name}`
+                                : r.delta < -0.2
+                                  ? `Selective for ${odB.name}`
+                                  : "Co-activated by both"}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              ) : (
+                <p className="small muted">Neither molecule activates measured receptors at {formatConc(conc)}.</p>
+              )}
+            </div>
+          </details>
         </div>
       ) : (
         /* 2D INTERACTIVE ODOR SPACE EXPLORER */
@@ -452,20 +455,25 @@ export function CompareAndMapScreen() {
                   ))}
                 </div>
 
-                <dl className="kv">
-                  <dt>MW / log P</dt>
-                  <dd className="mono tiny">
-                    {selectedPt.mw ?? "–"} g/mol · logP {selectedPt.log_p ?? "–"}
-                  </dd>
-                  <dt>Known OR agonists</dt>
-                  <dd className="mono tiny">
-                    {selectedPt.receptors.length > 0 ? selectedPt.receptors.join(", ") : "not screened in M2OR"}
-                  </dd>
-                  <dt>SMILES</dt>
-                  <dd className="mono tiny" style={{ wordBreak: "break-all" }}>
-                    {selectedPt.smiles}
-                  </dd>
-                </dl>
+                <details className="more">
+                  <summary>Structure &amp; receptor metadata</summary>
+                  <div className="body">
+                    <dl className="kv">
+                      <dt>MW / log P</dt>
+                      <dd className="mono tiny">
+                        {selectedPt.mw ?? "–"} g/mol · logP {selectedPt.log_p ?? "–"}
+                      </dd>
+                      <dt>Known OR agonists</dt>
+                      <dd className="mono tiny">
+                        {selectedPt.receptors.length > 0 ? selectedPt.receptors.join(", ") : "not screened in M2OR"}
+                      </dd>
+                      <dt>SMILES</dt>
+                      <dd className="mono tiny" style={{ wordBreak: "break-all" }}>
+                        {selectedPt.smiles}
+                      </dd>
+                    </dl>
+                  </div>
+                </details>
 
                 <div className="run-bar" style={{ marginTop: 14 }}>
                   {selectedPt.catalog_id ? (

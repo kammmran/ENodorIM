@@ -740,108 +740,116 @@ export function SmellScreen({ initialMode = "catalog" }: { initialMode?: "catalo
                   </div>
                 )}
 
-                {/* Human psychophysical ratings (Keller 2016 / Keller 2012 & Dravnieks 1985) */}
-                {(keller || drav) && (
-                  <div className="smell-metrics-grid">
-                    {keller && (
-                      <div>
-                        <div className="eyebrow" style={{ marginBottom: 8 }}>
-                          Human panel ratings (n = {keller.n_panelists})
-                        </div>
-                        <div className="bars">
-                          {[
-                            ["Pleasantness", keller.pleasantness],
-                            ["Intensity", keller.intensity],
-                          ]
-                            .filter(([, val]) => val !== null)
-                            .map(([label, val]) => (
-                              <div className="row" key={label as string}>
-                                <span>{label}</span>
-                                <span className="bar">
-                                  <span style={{ width: `${val ?? 0}%`, background: "var(--accent)" }} />
-                                </span>
-                                <span className="num">{`${(val as number).toFixed(0)}/100`}</span>
+                {/* Collapsible Human Panel Profiles & Individual Genetics */}
+                {(keller || drav || cases.length > 0) && (
+                  <details className="more" style={{ marginTop: 12 }}>
+                    <summary>
+                      Human panel profiles{cases.length > 0 ? ` & ${cases.map((c) => c.receptor).join("/")} genetics` : ""}
+                    </summary>
+                    <div className="body" style={{ maxWidth: "none" }}>
+                      {(keller || drav) && (
+                        <div className="smell-metrics-grid" style={{ marginTop: 4, paddingTop: 8 }}>
+                          {keller && (
+                            <div>
+                              <div className="eyebrow" style={{ marginBottom: 8 }}>
+                                Human panel ratings (n = {keller.n_panelists})
                               </div>
-                            ))}
-                          {Object.entries(keller.descriptors)
-                            .slice(0, 5)
-                            .map(([word, d]) => (
-                              <div className="row" key={word}>
-                                <span>{word}</span>
-                                <span className="bar">
-                                  <span style={{ width: `${d.share * 100}%` }} />
-                                </span>
-                                <span className="num">{Math.round(d.share * 100)}%</span>
+                              <div className="bars">
+                                {[
+                                  ["Pleasantness", keller.pleasantness],
+                                  ["Intensity", keller.intensity],
+                                ]
+                                  .filter(([, val]) => val !== null)
+                                  .map(([label, val]) => (
+                                    <div className="row" key={label as string}>
+                                      <span>{label}</span>
+                                      <span className="bar">
+                                        <span style={{ width: `${val ?? 0}%`, background: "var(--accent)" }} />
+                                      </span>
+                                      <span className="num">{`${(val as number).toFixed(0)}/100`}</span>
+                                    </div>
+                                  ))}
+                                {Object.entries(keller.descriptors)
+                                  .slice(0, 5)
+                                  .map(([word, d]) => (
+                                    <div className="row" key={word}>
+                                      <span>{word}</span>
+                                      <span className="bar">
+                                        <span style={{ width: `${d.share * 100}%` }} />
+                                      </span>
+                                      <span className="num">{Math.round(d.share * 100)}%</span>
+                                    </div>
+                                  ))}
                               </div>
-                            ))}
-                        </div>
-                        <div className="source-line" style={{ marginTop: 6 }}>
-                          {keller.source === "keller_2012" ? (
-                            <>
-                              Keller et al. 2012 (<Cite doi={KELLER_2012_DOI} />)
-                            </>
-                          ) : (
-                            <>
-                              Keller &amp; Vosshall 2016 (<Cite doi={KELLER_DOI} />)
-                            </>
+                              <div className="source-line" style={{ marginTop: 6 }}>
+                                {keller.source === "keller_2012" ? (
+                                  <>
+                                    Keller et al. 2012 (<Cite doi={KELLER_2012_DOI} />)
+                                  </>
+                                ) : (
+                                  <>
+                                    Keller &amp; Vosshall 2016 (<Cite doi={KELLER_DOI} />)
+                                  </>
+                                )}
+                              </div>
+                            </div>
+                          )}
+
+                          {drav && (
+                            <div>
+                              <div className="eyebrow" style={{ marginBottom: 8 }}>
+                                Odor character profile (Dravnieks)
+                              </div>
+                              <div className="bars">
+                                {Object.entries(drav.applicability)
+                                  .slice(0, 6)
+                                  .map(([word, pct]) => (
+                                    <div className="row" key={word}>
+                                      <span>{word.toLowerCase()}</span>
+                                      <span className="bar">
+                                        <span style={{ width: `${Math.min(100, pct)}%`, background: "var(--series-2)" }} />
+                                      </span>
+                                      <span className="num">{pct.toFixed(0)}%</span>
+                                    </div>
+                                  ))}
+                              </div>
+                              <div className="source-line" style={{ marginTop: 6 }}>
+                                Dravnieks <em>Atlas of Odor Character Profiles</em> (1985)
+                              </div>
+                            </div>
                           )}
                         </div>
-                      </div>
-                    )}
+                      )}
 
-                    {drav && (
-                      <div>
-                        <div className="eyebrow" style={{ marginBottom: 8 }}>
-                          Odor character profile (Dravnieks)
-                        </div>
-                        <div className="bars">
-                          {Object.entries(drav.applicability)
-                            .slice(0, 6)
-                            .map(([word, pct]) => (
-                              <div className="row" key={word}>
-                                <span>{word.toLowerCase()}</span>
-                                <span className="bar">
-                                  <span style={{ width: `${Math.min(100, pct)}%`, background: "var(--series-2)" }} />
-                                </span>
-                                <span className="num">{pct.toFixed(0)}%</span>
-                              </div>
-                            ))}
-                        </div>
-                        <div className="source-line" style={{ marginTop: 6 }}>
-                          Dravnieks <em>Atlas of Odor Character Profiles</em> (1985)
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                )}
-
-                {/* Why people smell it differently (genotype switcher right inline!) */}
-                {cases.map((c) => {
-                  const current = profile.genotypes[c.id] ?? c.genotypes[0].id;
-                  const per = c.genotypes.find((x) => x.id === current)?.perception;
-                  return (
-                    <div key={c.id} className="note accent" style={{ marginTop: 14 }}>
-                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, flexWrap: "wrap", marginBottom: 6 }}>
-                        <span>
-                          <strong>Why people smell this differently</strong> — receptor{" "}
-                          <a className="mono" href={`#/receptors/${c.receptor}`}>
-                            {c.receptor}
-                          </a>
-                        </span>
-                        <Seg
-                          label={`${c.receptor} genotype`}
-                          value={current}
-                          options={c.genotypes.map((g) => ({ value: g.id, label: g.id }))}
-                          onChange={(g) => setGenotype(c.id, g)}
-                        />
-                      </div>
-                      <div>
-                        {per && <strong>{per} </strong>}
-                        {c.perception} <Cite doi={c.doi} />
-                      </div>
+                      {cases.map((c) => {
+                        const current = profile.genotypes[c.id] ?? c.genotypes[0].id;
+                        const per = c.genotypes.find((x) => x.id === current)?.perception;
+                        return (
+                          <div key={c.id} className="note accent" style={{ marginTop: 12 }}>
+                            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, flexWrap: "wrap", marginBottom: 6 }}>
+                              <span>
+                                <strong>Why people smell this differently</strong> — receptor{" "}
+                                <a className="mono" href={`#/receptors/${c.receptor}`}>
+                                  {c.receptor}
+                                </a>
+                              </span>
+                              <Seg
+                                label={`${c.receptor} genotype`}
+                                value={current}
+                                options={c.genotypes.map((g) => ({ value: g.id, label: g.id }))}
+                                onChange={(g) => setGenotype(c.id, g)}
+                              />
+                            </div>
+                            <div>
+                              {per && <strong>{per} </strong>}
+                              {c.perception} <Cite doi={c.doi} />
+                            </div>
+                          </div>
+                        );
+                      })}
                     </div>
-                  );
-                })}
+                  </details>
+                )}
 
                 <CalibratedConfidenceCard calibrated={calibratedProfile} domain={domainAssessment} />
               </section>
@@ -966,12 +974,9 @@ export function SmellScreen({ initialMode = "catalog" }: { initialMode?: "catalo
 
                 {prediction && status.kind === "ready" && (
                   <>
-                    <CalibratedConfidenceCard calibrated={calibratedProfile} domain={domainAssessment} />
-                    <HumanPerceptionCard perception={humanPerception} />
-
                     {/* Exact recorded expert odor labels if in the 6-atlas library */}
-                    {prediction.exactDescriptorMatch && (
-                      <div className="smell-banner" style={{ marginBottom: 14 }}>
+                    {prediction.exactDescriptorMatch ? (
+                      <div className="smell-banner">
                         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
                           <span className="eyebrow">Recorded expert odor notes</span>
                           <Prov kind="measured" />
@@ -987,88 +992,93 @@ export function SmellScreen({ initialMode = "catalog" }: { initialMode?: "catalo
                           Exact match in{" "}
                           <strong>
                             {prediction.exactDescriptorMatch.sources.map((s) => ATLAS_LABELS[s] ?? s).join(" · ")}
-                          </strong>{" "}
-                          ({prediction.exactDescriptorMatch.name})
+                          </strong>
                         </div>
+                      </div>
+                    ) : (
+                      <div className="smell-banner">
+                        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
+                          <span className="eyebrow">Predicted odor character</span>
+                          <Prov kind="predicted" />
+                        </div>
+                        {prediction.descriptors.length > 0 ? (
+                          <div className="smell-words-lg">
+                            {prediction.descriptors.slice(0, 6).map((d, i) => (
+                              <span key={d.label} className={`smell-pill${i < 3 ? " primary" : ""}`}>
+                                {d.label} <small>{Math.round(d.weight * 100)}%</small>
+                              </span>
+                            ))}
+                          </div>
+                        ) : (
+                          <p className="small muted" style={{ margin: 0 }}>
+                            No close structural neighbour in the {atlasMolCount.toLocaleString()}-molecule odor library.
+                          </p>
+                        )}
                       </div>
                     )}
 
-                    {/* Structure-predicted smell profile (always computed out-of-sample from chemical fingerprint) */}
-                    <div className={prediction.exactDescriptorMatch ? "" : "smell-banner"}>
-                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
-                        <span className="eyebrow">
-                          {prediction.exactDescriptorMatch
-                            ? "Structure-predicted odor profile (out-of-sample)"
-                            : "Predicted odor character"}
-                        </span>
-                        <Prov kind="predicted" />
-                      </div>
+                    <HumanPerceptionCard perception={humanPerception} />
+                    <CalibratedConfidenceCard calibrated={calibratedProfile} domain={domainAssessment} />
 
-                      {prediction.descriptors.length > 0 ? (
-                        <>
-                          {!prediction.exactDescriptorMatch && (
-                            <div className="smell-words-lg" style={{ marginBottom: 12 }}>
-                              {prediction.descriptors.slice(0, 6).map((d, i) => (
-                                <span key={d.label} className={`smell-pill${i < 3 ? " primary" : ""}`}>
-                                  {d.label} <small>{Math.round(d.weight * 100)}%</small>
-                                </span>
-                              ))}
+                    {/* Collapsible descriptor weights & nearest structural neighbours */}
+                    {(prediction.descriptors.length > 0 || prediction.descriptorNeighbours.length > 0) && (
+                      <details className="more">
+                        <summary>
+                          Descriptor weights &amp; nearest reference molecules ({prediction.descriptorNeighbours.length})
+                        </summary>
+                        <div className="body" style={{ maxWidth: "none" }}>
+                          {prediction.descriptors.length > 0 && (
+                            <div style={{ marginBottom: 14 }}>
+                              <div className="bars" style={{ maxWidth: 520 }}>
+                                {prediction.descriptors.slice(0, 7).map((d) => (
+                                  <div className="row" key={d.label}>
+                                    <span>{d.label}</span>
+                                    <span className="bar">
+                                      <span style={{ width: `${Math.min(100, d.weight * 100)}%` }} />
+                                    </span>
+                                    <span className="num">{Math.round(d.weight * 100)}%</span>
+                                  </div>
+                                ))}
+                              </div>
+                              <div className="source-line" style={{ marginTop: 6 }}>
+                                Tanimoto similarity-weighted profile across {prediction.descriptorNeighbours.length} neighbours in
+                                the {atlasMolCount.toLocaleString()}-molecule 6-atlas library.
+                              </div>
                             </div>
                           )}
-                          <div className="bars" style={{ maxWidth: 520 }}>
-                            {prediction.descriptors.slice(0, 7).map((d) => (
-                              <div className="row" key={d.label}>
-                                <span>{d.label}</span>
-                                <span className="bar">
-                                  <span style={{ width: `${Math.min(100, d.weight * 100)}%` }} />
-                                </span>
-                                <span className="num">{Math.round(d.weight * 100)}%</span>
-                              </div>
-                            ))}
-                          </div>
-                          <div className="source-line" style={{ marginTop: 8 }}>
-                            Tanimoto similarity-weighted odor profile across the {prediction.descriptorNeighbours.length} closest
-                            molecules in the {atlasMolCount.toLocaleString()}-molecule 6-atlas odor library (Leffingwell, GoodScents,
-                            Arctander 1960, Flavornet, AromaDB, Sigma).
-                          </div>
-                        </>
-                      ) : (
-                        <p className="small muted">
-                          No close structural neighbour in the {atlasMolCount.toLocaleString()}-molecule odor library to infer odor descriptors.
-                        </p>
-                      )}
-                    </div>
 
-                    {/* Closest smelling reference molecules */}
-                    {prediction.descriptorNeighbours.length > 0 && (
-                      <div style={{ marginTop: 16, paddingTop: 14, borderTop: "1px solid var(--line)" }}>
-                        <div className="eyebrow" style={{ marginBottom: 8 }}>
-                          Smells similar to (nearest structural neighbours)
-                        </div>
-                        <div className="neighbour-cards">
-                          {prediction.descriptorNeighbours.slice(0, 4).map((n) => (
-                            <button
-                              key={n.molecule.inchikey}
-                              type="button"
-                              className="neighbour-card"
-                              onClick={() => {
-                                setSmilesInput(n.molecule.smiles);
-                                setCustomName(n.molecule.name);
-                                void runPredict(n.molecule.smiles, n.molecule.name);
-                              }}
-                            >
-                              <div className="neighbour-mol">
-                                <Molecule smiles={n.molecule.smiles} name={n.molecule.name} width={104} height={64} />
+                          {prediction.descriptorNeighbours.length > 0 && (
+                            <div>
+                              <div className="eyebrow" style={{ marginBottom: 8 }}>
+                                Nearest structural neighbours
                               </div>
-                              <div className="neighbour-info">
-                                <strong>{n.molecule.name}</strong>
-                                <span className="tiny muted mono">{Math.round(n.similarity * 100)}% similar</span>
-                                <span className="tiny">{(n.molecule.labels ?? []).slice(0, 4).join(", ")}</span>
+                              <div className="neighbour-cards">
+                                {prediction.descriptorNeighbours.slice(0, 4).map((n) => (
+                                  <button
+                                    key={n.molecule.inchikey}
+                                    type="button"
+                                    className="neighbour-card"
+                                    onClick={() => {
+                                      setSmilesInput(n.molecule.smiles);
+                                      setCustomName(n.molecule.name);
+                                      void runPredict(n.molecule.smiles, n.molecule.name);
+                                    }}
+                                  >
+                                    <div className="neighbour-mol">
+                                      <Molecule smiles={n.molecule.smiles} name={n.molecule.name} width={104} height={64} />
+                                    </div>
+                                    <div className="neighbour-info">
+                                      <strong>{n.molecule.name}</strong>
+                                      <span className="tiny muted mono">{Math.round(n.similarity * 100)}% similar</span>
+                                      <span className="tiny">{(n.molecule.labels ?? []).slice(0, 4).join(", ")}</span>
+                                    </div>
+                                  </button>
+                                ))}
                               </div>
-                            </button>
-                          ))}
+                            </div>
+                          )}
                         </div>
-                      </div>
+                      </details>
                     )}
                   </>
                 )}
@@ -1147,64 +1157,61 @@ export function SmellScreen({ initialMode = "catalog" }: { initialMode?: "catalo
             </>
           )}
 
-          {/* SEPARATE BIOLOGICAL SUBSYSTEM: CN V TRIGEMINAL & TEMPORAL ADAPTATION */}
-          {(sourceMode === "catalog" || (prediction && status.kind === "ready")) && (
-            <TrigeminalAndTemporalCard report={trigeminalReport} />
-          )}
+          {/* MINIMALIST COLLAPSIBLE RESEARCH & SIMULATION DRAWERS */}
+          <div className="disclosure-stack">
+            {(sourceMode === "catalog" || (prediction && status.kind === "ready")) && (
+              <TrigeminalAndTemporalCard report={trigeminalReport} />
+            )}
 
-          {/* RECEPTOR -> PERCEPTION EXPLAINABILITY (CAUSAL GENETICS VS CORRELATION) */}
-          {infArt && activeReceptorGenes.length > 0 && (
-            <ReceptorExplainabilityCard
-              activeReceptors={activeReceptorGenes}
-              associations={infArt.receptor_perception}
-            />
-          )}
+            {infArt && activeReceptorGenes.length > 0 && (
+              <ReceptorExplainabilityCard
+                activeReceptors={activeReceptorGenes}
+                associations={infArt.receptor_perception}
+              />
+            )}
 
-          {/* FORMAL 5-LAYER EVIDENCE GRAPH & CONTRADICTION TRACKER */}
-          {catalogEvidenceGraph && <EvidenceGraphAndContradictionsCard graph={catalogEvidenceGraph} />}
+            {catalogEvidenceGraph && <EvidenceGraphAndContradictionsCard graph={catalogEvidenceGraph} />}
 
-          {/* ACTIVE LEARNING: RECOMMENDED NEXT WET-LAB / SENSORY EXPERIMENTS */}
-          {assayRecommendations.length > 0 && (
-            <ActiveLearningCard
-              recommendations={assayRecommendations}
-              moleculeName={sourceMode === "catalog" ? catalogOdorant.name : customName}
-              smiles={sourceMode === "catalog" ? catalogOdorant.smiles : smilesInput}
-            />
-          )}
+            {assayRecommendations.length > 0 && (
+              <ActiveLearningCard
+                recommendations={assayRecommendations}
+                moleculeName={sourceMode === "catalog" ? catalogOdorant.name : customName}
+                smiles={sourceMode === "catalog" ? catalogOdorant.smiles : smilesInput}
+              />
+            )}
 
-          {/* OPTIONAL ON-DEMAND NEURAL SIMULATION ("if need to show simulation then open it") */}
-          {sim && (sourceMode === "catalog" || predictedReceptors.length > 0) && (
-            <section className="panel sim-launcher" aria-label="Optional neural pathway simulation">
-              <div className="sim-launcher-row">
-                <div>
-                  <h2 style={{ marginBottom: 2 }}>Step-by-step neural pathway simulation</h2>
-                  <p className="tiny muted" style={{ margin: 0 }}>
-                    Optional mechanistic-inspired computational model (nasal sorption → GPCR binding → cAMP/Ca²⁺/ANO2 →
-                    OSN spikes → glomeruli → cortex; schematic pathway model, not a clinically validated digital twin).
-                  </p>
-                </div>
-                <div className="sim-launcher-actions">
-                  <button
-                    type="button"
-                    className="btn"
-                    aria-expanded={showSimDrawer}
-                    onClick={() => setShowSimDrawer((v) => !v)}
-                  >
-                    {showSimDrawer ? "Hide simulation" : "Show simulation"}
-                  </button>
-                  <button type="button" className="btn btn-small" onClick={openFullSimulator}>
-                    Full simulator →
-                  </button>
-                </div>
-              </div>
-
-              {showSimDrawer && (
-                <Suspense fallback={<div className="skel skel-stage" style={{ marginTop: 12 }} />}>
-                  <LazyInlineSimulation sim={sim} odorantId={activeTargetId} profile={profile} />
-                </Suspense>
-              )}
-            </section>
-          )}
+            {sim && (sourceMode === "catalog" || predictedReceptors.length > 0) && (
+              <details
+                className="disclosure"
+                open={showSimDrawer}
+                onToggle={(e) => setShowSimDrawer((e.currentTarget as HTMLDetailsElement).open)}
+              >
+                <summary>
+                  <span className="disclosure-title">Step-by-step neural pathway simulation</span>
+                  <span className="disclosure-meta">
+                    <span>7-stage schematic model</span>
+                    <button
+                      type="button"
+                      className="btn btn-small"
+                      onClick={(e) => {
+                        e.preventDefault();
+                        openFullSimulator();
+                      }}
+                    >
+                      Full screen →
+                    </button>
+                  </span>
+                </summary>
+                {showSimDrawer && (
+                  <div className="disclosure-body">
+                    <Suspense fallback={<div className="skel skel-stage" />}>
+                      <LazyInlineSimulation sim={sim} odorantId={activeTargetId} profile={profile} />
+                    </Suspense>
+                  </div>
+                )}
+              </details>
+            )}
+          </div>
         </div>
       </div>
     </div>

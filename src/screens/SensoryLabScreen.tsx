@@ -152,122 +152,115 @@ export function SensoryLabScreen() {
   };
 
   return (
-    <div style={{ display: "grid", gap: 18 }}>
-      <div>
-        <h1>Sensory Experiment Workspace &amp; Research API</h1>
-        <p className="muted" style={{ maxWidth: "74ch" }}>
-          Record standardized human psychophysical evaluations (including environmental temperature/humidity and separate
-          CN V trigeminal ratings) with reproducible CSV/JSON export, or query ENodorIM programmatically via{" "}
-          <code className="mono">window.ENodorIM</code>.
-        </p>
-      </div>
+    <div style={{ display: "grid", gap: 14 }}>
+      <h1 style={{ margin: 0 }}>Sensory Lab</h1>
 
       <div className="explorer">
-        {/* Sensory Evaluation Form */}
+        {/* Minimalist Sensory Evaluation Form */}
         <form className="panel" onSubmit={addRecord}>
-          <h2>Record sensory evaluation</h2>
-          <div className="compare-cols" style={{ marginBottom: 10 }}>
-            <div className="field" style={{ margin: 0 }}>
-              <label htmlFor="lab-mol">Molecule name</label>
-              <input
-                id="lab-mol"
-                type="text"
-                list="catalog-mol-names"
-                value={moleculeName}
-                onChange={(e) => {
-                  const v = e.target.value;
-                  setMoleculeName(v);
-                  const found = data.odorants.find((o) => o.name.toLowerCase() === v.toLowerCase());
-                  if (found?.smiles) setSmiles(found.smiles);
-                }}
-              />
-              <datalist id="catalog-mol-names">
-                {data.odorants.map((o) => (
-                  <option key={o.id} value={o.name} />
-                ))}
-              </datalist>
-            </div>
-            <div className="field" style={{ margin: 0 }}>
-              <label htmlFor="lab-smiles">SMILES</label>
-              <input id="lab-smiles" type="text" className="mono" value={smiles} onChange={(e) => setSmiles(e.target.value)} />
-            </div>
-          </div>
-
-          <div className="compare-cols" style={{ marginBottom: 10 }}>
-            <div className="field" style={{ margin: 0 }}>
-              <label htmlFor="lab-panelist">Panelist / Subject ID</label>
-              <input id="lab-panelist" type="text" value={panelistId} onChange={(e) => setPanelistId(e.target.value)} />
-            </div>
-            <div className="field" style={{ margin: 0 }}>
-              <label htmlFor="lab-conc">Concentration / Dilution &amp; Solvent</label>
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 6 }}>
-                <input id="lab-conc" type="text" value={concentration} onChange={(e) => setConcentration(e.target.value)} />
-                <input type="text" aria-label="Solvent" value={solvent} onChange={(e) => setSolvent(e.target.value)} />
-              </div>
-            </div>
+          <h2>Log sensory evaluation</h2>
+          <div className="field">
+            <label htmlFor="lab-mol">Molecule</label>
+            <input
+              id="lab-mol"
+              type="text"
+              list="catalog-mol-names"
+              value={moleculeName}
+              onChange={(e) => {
+                const v = e.target.value;
+                setMoleculeName(v);
+                const found = data.odorants.find((o) => o.name.toLowerCase() === v.toLowerCase());
+                if (found?.smiles) setSmiles(found.smiles);
+              }}
+            />
+            <datalist id="catalog-mol-names">
+              {data.odorants.map((o) => (
+                <option key={o.id} value={o.name} />
+              ))}
+            </datalist>
           </div>
 
           <div className="compare-cols" style={{ marginBottom: 12 }}>
             <div className="field" style={{ margin: 0 }}>
-              <label htmlFor="lab-temp">Ambient temperature (°C): {temperatureC} °C</label>
-              <input id="lab-temp" type="range" min={10} max={40} value={temperatureC} onChange={(e) => setTemperatureC(Number(e.target.value))} />
-            </div>
-            <div className="field" style={{ margin: 0 }}>
-              <label htmlFor="lab-hum">Relative humidity (%): {humidityPct}%</label>
-              <input id="lab-hum" type="range" min={10} max={95} value={humidityPct} onChange={(e) => setHumidityPct(Number(e.target.value))} />
-            </div>
-          </div>
-
-          <div className="compare-cols" style={{ marginBottom: 12 }}>
-            <div className="field" style={{ margin: 0 }}>
-              <label htmlFor="lab-int">Odor intensity (CN I): {intensity}/100</label>
+              <label htmlFor="lab-int">Intensity: {intensity}/100</label>
               <input id="lab-int" type="range" min={0} max={100} value={intensity} onChange={(e) => setIntensity(Number(e.target.value))} />
             </div>
             <div className="field" style={{ margin: 0 }}>
-              <label htmlFor="lab-pleas">Pleasantness (valence): {pleasantness}/100</label>
+              <label htmlFor="lab-pleas">Pleasantness: {pleasantness}/100</label>
               <input id="lab-pleas" type="range" min={0} max={100} value={pleasantness} onChange={(e) => setPleasantness(Number(e.target.value))} />
             </div>
           </div>
 
-          <div className="compare-cols" style={{ marginBottom: 12 }}>
-            <div className="field" style={{ margin: 0 }}>
-              <label htmlFor="lab-cool">Trigeminal cooling (CN V TRPM8): {trigeminalCooling}/100</label>
-              <input id="lab-cool" type="range" min={0} max={100} value={trigeminalCooling} onChange={(e) => setTrigeminalCooling(Number(e.target.value))} />
-            </div>
-            <div className="field" style={{ margin: 0 }}>
-              <label htmlFor="lab-pung">Trigeminal pungency/sting (CN V TRPA1/V1): {trigeminalPungency}/100</label>
-              <input id="lab-pung" type="range" min={0} max={100} value={trigeminalPungency} onChange={(e) => setTrigeminalPungency(Number(e.target.value))} />
-            </div>
-          </div>
-
           <div className="field">
-            <label htmlFor="lab-desc">Odor descriptors (comma-separated)</label>
+            <label htmlFor="lab-desc">Odor descriptors</label>
             <input id="lab-desc" type="text" value={descriptorText} onChange={(e) => setDescriptorText(e.target.value)} />
           </div>
 
-          <div className="field">
-            <label htmlFor="lab-notes">Protocol / adaptation notes</label>
-            <input id="lab-notes" type="text" placeholder="e.g. 2nd sniff after 15 s adaptation…" value={notes} onChange={(e) => setNotes(e.target.value)} />
-          </div>
+          <details className="more">
+            <summary>Protocol, environment &amp; trigeminal fields</summary>
+            <div className="body" style={{ maxWidth: "none", display: "grid", gap: 10 }}>
+              <div className="field" style={{ margin: 0 }}>
+                <label htmlFor="lab-smiles">SMILES</label>
+                <input id="lab-smiles" type="text" className="mono" value={smiles} onChange={(e) => setSmiles(e.target.value)} />
+              </div>
+              <div className="compare-cols">
+                <div className="field" style={{ margin: 0 }}>
+                  <label htmlFor="lab-panelist">Subject ID</label>
+                  <input id="lab-panelist" type="text" value={panelistId} onChange={(e) => setPanelistId(e.target.value)} />
+                </div>
+                <div className="field" style={{ margin: 0 }}>
+                  <label htmlFor="lab-conc">Dilution &amp; solvent</label>
+                  <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 6 }}>
+                    <input id="lab-conc" type="text" value={concentration} onChange={(e) => setConcentration(e.target.value)} />
+                    <input type="text" aria-label="Solvent" value={solvent} onChange={(e) => setSolvent(e.target.value)} />
+                  </div>
+                </div>
+              </div>
+              <div className="compare-cols">
+                <div className="field" style={{ margin: 0 }}>
+                  <label htmlFor="lab-temp">Temperature: {temperatureC} °C</label>
+                  <input id="lab-temp" type="range" min={10} max={40} value={temperatureC} onChange={(e) => setTemperatureC(Number(e.target.value))} />
+                </div>
+                <div className="field" style={{ margin: 0 }}>
+                  <label htmlFor="lab-hum">Humidity: {humidityPct}%</label>
+                  <input id="lab-hum" type="range" min={10} max={95} value={humidityPct} onChange={(e) => setHumidityPct(Number(e.target.value))} />
+                </div>
+              </div>
+              <div className="compare-cols">
+                <div className="field" style={{ margin: 0 }}>
+                  <label htmlFor="lab-cool">CN V cooling: {trigeminalCooling}/100</label>
+                  <input id="lab-cool" type="range" min={0} max={100} value={trigeminalCooling} onChange={(e) => setTrigeminalCooling(Number(e.target.value))} />
+                </div>
+                <div className="field" style={{ margin: 0 }}>
+                  <label htmlFor="lab-pung">CN V pungency: {trigeminalPungency}/100</label>
+                  <input id="lab-pung" type="range" min={0} max={100} value={trigeminalPungency} onChange={(e) => setTrigeminalPungency(Number(e.target.value))} />
+                </div>
+              </div>
+              <div className="field" style={{ margin: 0 }}>
+                <label htmlFor="lab-notes">Notes</label>
+                <input id="lab-notes" type="text" placeholder="Optional adaptation / sniff notes…" value={notes} onChange={(e) => setNotes(e.target.value)} />
+              </div>
+            </div>
+          </details>
 
           <div className="run-bar">
             <button type="submit" className="btn btn-primary">
-              Save sensory observation
+              Save observation
             </button>
             <button type="button" className="btn" onClick={exportCsv} disabled={!records.length}>
-              Export CSV ({records.length})
+              CSV ({records.length})
             </button>
             <button type="button" className="btn" onClick={exportJson} disabled={!records.length}>
-              Export JSON
+              JSON
             </button>
           </div>
         </form>
 
-        {/* Recorded Evaluations + Research API Playground */}
-        <div style={{ display: "grid", gap: 16 }}>
+        {/* Recorded Evaluations + Collapsible Research API Playground */}
+        <div style={{ display: "grid", gap: 12 }}>
           <section className="panel">
             <div className="panel-title">
-              <h2>Recorded sensory notebook ({records.length})</h2>
+              <h2>Notebook ({records.length})</h2>
               {records.length > 0 && (
                 <button
                   type="button"
@@ -277,21 +270,22 @@ export function SensoryLabScreen() {
                     saveSensoryExperiments([]);
                   }}
                 >
-                  Clear all
+                  Clear
                 </button>
               )}
             </div>
             {records.length === 0 ? (
-              <p className="small muted">No local observations recorded yet. Submit the form on the left to log a session.</p>
+              <p className="small muted" style={{ margin: 0 }}>
+                No observations recorded yet.
+              </p>
             ) : (
               <div className="table-scroll" style={{ maxHeight: 240 }}>
                 <table className="data">
                   <thead>
                     <tr>
                       <th>Stimulus</th>
-                      <th>Subject &amp; Env</th>
+                      <th>Subject</th>
                       <th className="num">Int / Pleas</th>
-                      <th className="num">CN V</th>
                       <th>Descriptors</th>
                     </tr>
                   </thead>
@@ -300,16 +294,10 @@ export function SensoryLabScreen() {
                       <tr key={r.id}>
                         <td className="tiny">
                           <strong>{r.moleculeName}</strong>
-                          <div className="muted">{r.concentration}</div>
                         </td>
-                        <td className="tiny muted">
-                          {r.panelistId} · {r.temperatureC}°C, {r.humidityPct}% RH
-                        </td>
+                        <td className="tiny muted">{r.panelistId}</td>
                         <td className="num tiny mono">
                           {r.intensity} / {r.pleasantness}
-                        </td>
-                        <td className="num tiny mono">
-                          C:{r.trigeminalCooling} P:{r.trigeminalPungency}
                         </td>
                         <td className="tiny">{r.descriptors.join(", ")}</td>
                       </tr>
@@ -320,59 +308,61 @@ export function SensoryLabScreen() {
             )}
           </section>
 
-          <section className="panel">
-            <h2>Research API (<code className="mono">window.ENodorIM</code>)</h2>
-            <p className="tiny muted">
-              Available directly in the browser console or scripts: <code className="mono">lookupOdorant(id)</code>,{" "}
-              <code className="mono">predictSmellFromSmiles(smiles)</code>, <code className="mono">getReceptorProfile(gene)</code>,{" "}
-              <code className="mono">getEvidenceGraph(id)</code>, and <code className="mono">computeMixture(parts, conc)</code>.
-            </p>
-            <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 8 }}>
-              <select
-                aria-label="API method"
-                style={{ width: "auto" }}
-                value={apiCall}
-                onChange={(e) => {
-                  const v = e.target.value as typeof apiCall;
-                  setApiCall(v);
-                  if (v === "lookup" || v === "evidence") setApiArg("vanillin");
-                  else if (v === "predict") setApiArg("COc1cc(CC=C)ccc1O");
-                }}
-              >
-                <option value="lookup">lookupOdorant(id)</option>
-                <option value="predict">predictSmellFromSmiles(smiles)</option>
-                <option value="evidence">getEvidenceGraph(id)</option>
-                <option value="mixture">computeMixture(bourgeonal + undecanal)</option>
-              </select>
-              {apiCall !== "mixture" && (
-                <input
-                  type="text"
-                  className="mono"
-                  style={{ flex: 1, minWidth: 150 }}
-                  value={apiArg}
-                  onChange={(e) => setApiArg(e.target.value)}
-                />
+          <details className="disclosure">
+            <summary>
+              <span className="disclosure-title">Developer Research API</span>
+              <span className="disclosure-meta">
+                <code className="mono">window.ENodorIM</code>
+              </span>
+            </summary>
+            <div className="disclosure-body">
+              <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 8 }}>
+                <select
+                  aria-label="API method"
+                  style={{ width: "auto" }}
+                  value={apiCall}
+                  onChange={(e) => {
+                    const v = e.target.value as typeof apiCall;
+                    setApiCall(v);
+                    if (v === "lookup" || v === "evidence") setApiArg("vanillin");
+                    else if (v === "predict") setApiArg("COc1cc(CC=C)ccc1O");
+                  }}
+                >
+                  <option value="lookup">lookupOdorant(id)</option>
+                  <option value="predict">predictSmellFromSmiles(smiles)</option>
+                  <option value="evidence">getEvidenceGraph(id)</option>
+                  <option value="mixture">computeMixture(bourgeonal + undecanal)</option>
+                </select>
+                {apiCall !== "mixture" && (
+                  <input
+                    type="text"
+                    className="mono"
+                    style={{ flex: 1, minWidth: 150 }}
+                    value={apiArg}
+                    onChange={(e) => setApiArg(e.target.value)}
+                  />
+                )}
+                <button type="button" className="btn btn-primary btn-small" onClick={() => void runApiDemo()}>
+                  Run
+                </button>
+              </div>
+              {apiOut && (
+                <pre
+                  className="mono tiny"
+                  style={{
+                    background: "var(--surface-2)",
+                    padding: 10,
+                    borderRadius: 6,
+                    maxHeight: 220,
+                    overflow: "auto",
+                    margin: 0,
+                  }}
+                >
+                  {apiOut}
+                </pre>
               )}
-              <button type="button" className="btn btn-primary btn-small" onClick={() => void runApiDemo()}>
-                Run API call
-              </button>
             </div>
-            {apiOut && (
-              <pre
-                className="mono tiny"
-                style={{
-                  background: "var(--surface-2)",
-                  padding: 10,
-                  borderRadius: 6,
-                  maxHeight: 220,
-                  overflow: "auto",
-                  margin: 0,
-                }}
-              >
-                {apiOut}
-              </pre>
-            )}
-          </section>
+          </details>
         </div>
       </div>
     </div>

@@ -54,10 +54,6 @@ export function ReceptorExplorer({ gene }: { gene?: string }) {
     <div className="explorer">
       <div style={{ minWidth: 0 }}>
         <h1>Receptors</h1>
-        <p className="muted" style={{ maxWidth: "70ch" }}>
-          All {data.receptors.length} human odorant receptors ordered by family. Click any cell to inspect its 3D structure and
-          measured ligands — untested is shown separately from tested non-responders.
-        </p>
         <div className="toolbar">
           <div className="field">
             <span className="label">Colour by</span>
@@ -65,43 +61,15 @@ export function ReceptorExplorer({ gene }: { gene?: string }) {
               label="Colour by"
               value={mode}
               options={[
-                { value: "odorant", label: "Response to an odorant" },
-                { value: "coverage", label: "Known agonists (all molecules)" },
+                { value: "odorant", label: "Response to odorant" },
+                { value: "coverage", label: "Known agonists" },
               ]}
               onChange={setMode}
             />
           </div>
           {mode === "odorant" && <OdorantSelect value={odorantId} onChange={setOdorant} id="rx-odorant" />}
-          {mode === "odorant" && (
-            <div className="field">
-              <span className="label">Sensitivity</span>
-              <Seg<ReceptorContext>
-                label="Receptor sensitivity mode"
-                value={receptorContext}
-                options={[
-                  { value: "in_vivo", label: "In-vivo cilia" },
-                  { value: "in_vitro", label: "Cell assay" },
-                ]}
-                onChange={setReceptorContext}
-              />
-            </div>
-          )}
-          {mode === "odorant" && (
-            <div className="field">
-              <span className="label">Untested ORs</span>
-              <Seg<"blank" | "impute">
-                label="Untested OR handling"
-                value={imputeUntested ? "impute" : "blank"}
-                options={[
-                  { value: "blank", label: "Measured only" },
-                  { value: "impute", label: "+ Predict (ML)" },
-                ]}
-                onChange={(v) => setImputeUntested(v === "impute")}
-              />
-            </div>
-          )}
           <div className="field">
-            <label htmlFor="rx-search">Find a receptor</label>
+            <label htmlFor="rx-search">Find receptor</label>
             <input
               id="rx-search"
               type="search"
@@ -121,8 +89,39 @@ export function ReceptorExplorer({ gene }: { gene?: string }) {
           </div>
         </div>
         {mode === "odorant" && (
-          <div style={{ maxWidth: 520 }}>
-            <ConcentrationSlider />
+          <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 12, marginBottom: 12 }}>
+            <div style={{ flex: "1 1 320px", maxWidth: 480 }}>
+              <ConcentrationSlider />
+            </div>
+            <details className="more" style={{ marginTop: 0 }}>
+              <summary>Advanced options</summary>
+              <div className="body" style={{ display: "flex", gap: 16, flexWrap: "wrap", paddingTop: 8 }}>
+                <div className="field" style={{ margin: 0 }}>
+                  <span className="label">Sensitivity</span>
+                  <Seg<ReceptorContext>
+                    label="Receptor sensitivity mode"
+                    value={receptorContext}
+                    options={[
+                      { value: "in_vivo", label: "In-vivo cilia" },
+                      { value: "in_vitro", label: "Cell assay" },
+                    ]}
+                    onChange={setReceptorContext}
+                  />
+                </div>
+                <div className="field" style={{ margin: 0 }}>
+                  <span className="label">Untested ORs</span>
+                  <Seg<"blank" | "impute">
+                    label="Untested OR handling"
+                    value={imputeUntested ? "impute" : "blank"}
+                    options={[
+                      { value: "blank", label: "Measured only" },
+                      { value: "impute", label: "+ Predict (ML)" },
+                    ]}
+                    onChange={(v) => setImputeUntested(v === "impute")}
+                  />
+                </div>
+              </div>
+            </details>
           </div>
         )}
         <div className="panel">
@@ -375,136 +374,139 @@ function ReceptorCard({ gene }: { gene: string }) {
               Experimental structure <a href={`https://www.rcsb.org/structure/${pdb.pdb}`} target="_blank" rel="noreferrer">{pdb.pdb}</a>, {pdb.method}{" "}
               {pdb.resolution} Å, with {pdb.ligand} in the pocket and the G protein (grey). {pdb.note} <Cite doi={pdb.doi} />
             </p>
-            {pdb.contacts && (
-              <table className="data">
-                <thead>
-                  <tr>
-                    <th>Residue</th>
-                    <th>GPCRdb no.</th>
-                    <th>Segment</th>
-                    <th className="num">Distance</th>
-                    <th>Contact</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {pdb.contacts.map((c) => (
-                    <tr key={`${c.chain}${c.number}`}>
-                      <td className="mono">{residueName(c)}</td>
-                      <td className="mono tiny">{c.generic_number ?? "–"}</td>
-                      <td>{c.segment ?? "–"}</td>
-                      <td className="num">{c.distance.toFixed(2)} Å</td>
-                      <td className="tiny">{c.kind}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+            {pdb.contacts && pdb.contacts.length > 0 && (
+              <details className="more">
+                <summary>Binding-pocket contacts ({pdb.contacts.length} residues ≤ 4 Å)</summary>
+                <div className="body" style={{ maxWidth: "none" }}>
+                  <table className="data">
+                    <thead>
+                      <tr>
+                        <th>Residue</th>
+                        <th>GPCRdb</th>
+                        <th>Segment</th>
+                        <th className="num">Dist.</th>
+                        <th>Contact</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {pdb.contacts.map((c) => (
+                        <tr key={`${c.chain}${c.number}`}>
+                          <td className="mono">{residueName(c)}</td>
+                          <td className="mono tiny">{c.generic_number ?? "–"}</td>
+                          <td>{c.segment ?? "–"}</td>
+                          <td className="num">{c.distance.toFixed(2)} Å</td>
+                          <td className="tiny">{c.kind}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                  {pdb.contacts_note && <p className="tiny muted" style={{ marginTop: 6 }}>{pdb.contacts_note}</p>}
+                </div>
+              </details>
             )}
-            {pdb.contacts_note && <p className="tiny muted">{pdb.contacts_note} Generic numbers from GPCRdb.</p>}
           </>
         )}
         {!pdb && r.structure?.source === "alphafold" && (
           <>
             <StructureViewer spec={{ kind: "model", url: r.structure.cif }} label={`AlphaFold predicted structure of ${r.gene}`} colors={colors} />
             <p className="tiny muted" style={{ marginTop: 6 }}>
-              <strong>Predicted structure</strong>, not experimental: AlphaFold DB {r.structure.id} (model v{r.structure.version}), mean pLDDT{" "}
-              {r.structure.plddt?.toFixed(1)}. <Cite doi="10.1093/nar/gkad1011" />
+              <strong>Predicted structure</strong>: AlphaFold DB {r.structure.id} (mean pLDDT {r.structure.plddt?.toFixed(1)}).{" "}
+              <Cite doi="10.1093/nar/gkad1011" />
             </p>
           </>
         )}
         {!r.structure && <p className="small muted">No structure available for this name.</p>}
         {consensus.length > 0 && (
-          <p className="tiny muted">
-            Related experimental structures (homologue / engineered consensus ORs):{" "}
-            {consensus.map((s, i) => (
-              <span key={s.pdb}>
-                {i > 0 && ", "}
-                <a href={`https://www.rcsb.org/structure/${s.pdb}`} target="_blank" rel="noreferrer">
-                  {s.pdb}
-                </a>{" "}
-                ({s.receptor}
-                {s.ligand ? ` + ${s.ligand}` : ""})
-              </span>
-            ))}
-            . <CiteList dois={[...new Set(consensus.map((s) => s.doi))]} max={4} />
-          </p>
-        )}
-      </div>
-
-      <div className="card-section">
-        <h3>
-          Known agonists ({r.n_agonists}) <Prov kind="measured" />
-        </h3>
-        {r.agonists.length ? (
-          <>
-            <div className="table-scroll">
-              <table className="data">
-                <thead>
-                  <tr>
-                    <th>Molecule</th>
-                    <th className="num">EC50</th>
-                    <th>Evidence</th>
-                    <th>Source</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {agonists.map((a) => (
-                    <tr key={a.inchikey}>
-                      <td>{a.name}</td>
-                      <td className="num">
-                        {a.log_ec50 !== null ? formatConc(10 ** a.log_ec50) : "–"}
-                        {a.below_assay_range && (
-                          <abbr title="Fitted below the concentration range these cell assays test — an extrapolation of the curve fit, not a measured potency.">
-                            {" "}?
-                          </abbr>
-                        )}
-                      </td>
-                      <td className="tiny">{QUALITY_LABEL[a.quality]}</td>
-                      <td className="tiny">
-                        <CiteList dois={a.dois} max={1} />
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            {r.agonists.length > 15 && (
-              <button className="btn" style={{ marginTop: 6 }} onClick={() => setShowAll(!showAll)}>
-                {showAll ? "Show fewer" : `Show all ${r.agonists.length}`}
-              </button>
-            )}
-          </>
-        ) : (
-          <p className="small muted">No agonist known{r.n_tested ? ` among ${r.n_tested} molecules tested` : " (never tested)"}.</p>
-        )}
-      </div>
-
-      <div className="card-section">
-        <h3>Variants</h3>
-        {cases.map((c) => (
-          <div key={c.id} className="note accent small" style={{ marginBottom: 8 }}>
-            {c.perception} <Cite doi={c.doi} />
-          </div>
-        ))}
-        {r.functional_variants.length ? (
-          <>
-            <p className="small">
-              {r.functional_variants.length} of {r.alleles_tested.length} tested alleles respond differently from the reference allele to at least
-              one molecule:
-            </p>
-            <ul className="small">
-              {r.functional_variants.slice(0, 8).map((v) => (
-                <li key={v.allele}>
-                  <span className="mono tiny">{v.allele}</span> —{" "}
-                  {v.differs_for
-                    .slice(0, 3)
-                    .map((d) => `${d.name}: ${d.variant === "agonist" ? "responds" : "no response"} (reference: ${d.ref === "agonist" ? "responds" : "no response"})`)
-                    .join("; ")}
-                </li>
+          <details className="more">
+            <summary>Related homologue / consensus PDB structures ({consensus.length})</summary>
+            <div className="body tiny muted">
+              {consensus.map((s, i) => (
+                <span key={s.pdb}>
+                  {i > 0 && ", "}
+                  <a href={`https://www.rcsb.org/structure/${s.pdb}`} target="_blank" rel="noreferrer">
+                    {s.pdb}
+                  </a>{" "}
+                  ({s.receptor}
+                  {s.ligand ? ` + ${s.ligand}` : ""})
+                </span>
               ))}
-            </ul>
-          </>
-        ) : (
-          <p className="small muted">{r.alleles_tested.length ? `${r.alleles_tested.length} variant alleles tested; none differ in response status.` : "No variant alleles tested in M2OR."}</p>
+              . <CiteList dois={[...new Set(consensus.map((s) => s.doi))]} max={4} />
+            </div>
+          </details>
+        )}
+      </div>
+
+      <div className="card-section">
+        <details className="more" style={{ marginTop: 0 }}>
+          <summary>Known agonists ({r.n_agonists})</summary>
+          <div className="body" style={{ maxWidth: "none" }}>
+            {r.agonists.length ? (
+              <>
+                <div className="table-scroll">
+                  <table className="data">
+                    <thead>
+                      <tr>
+                        <th>Molecule</th>
+                        <th className="num">EC50</th>
+                        <th>Evidence</th>
+                        <th>Source</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {agonists.map((a) => (
+                        <tr key={a.inchikey}>
+                          <td>{a.name}</td>
+                          <td className="num">
+                            {a.log_ec50 !== null ? formatConc(10 ** a.log_ec50) : "–"}
+                            {a.below_assay_range && <abbr title="Extrapolated fit below tested range"> ?</abbr>}
+                          </td>
+                          <td className="tiny">{QUALITY_LABEL[a.quality]}</td>
+                          <td className="tiny">
+                            <CiteList dois={a.dois} max={1} />
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                {r.agonists.length > 15 && (
+                  <button className="btn btn-small" style={{ marginTop: 6 }} onClick={() => setShowAll(!showAll)}>
+                    {showAll ? "Show fewer" : `Show all ${r.agonists.length}`}
+                  </button>
+                )}
+              </>
+            ) : (
+              <p className="small muted" style={{ margin: 0 }}>
+                No agonist known{r.n_tested ? ` among ${r.n_tested} molecules tested` : " (never tested)"}.
+              </p>
+            )}
+          </div>
+        </details>
+
+        {(cases.length > 0 || r.functional_variants.length > 0) && (
+          <details className="more">
+            <summary>Allelic variants ({r.functional_variants.length || cases.length})</summary>
+            <div className="body">
+              {cases.map((c) => (
+                <div key={c.id} className="note accent small" style={{ marginBottom: 8 }}>
+                  {c.perception} <Cite doi={c.doi} />
+                </div>
+              ))}
+              {r.functional_variants.length > 0 && (
+                <ul className="small">
+                  {r.functional_variants.slice(0, 8).map((v) => (
+                    <li key={v.allele}>
+                      <span className="mono tiny">{v.allele}</span> —{" "}
+                      {v.differs_for
+                        .slice(0, 3)
+                        .map((d) => `${d.name}: ${d.variant === "agonist" ? "responds" : "no response"}`)
+                        .join("; ")}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          </details>
         )}
       </div>
     </div>

@@ -197,29 +197,17 @@ export function MixtureScreen() {
 
   return (
     <div>
-      <h1>Mixtures</h1>
-      <p className="muted" style={{ maxWidth: "72ch" }}>
-        Combine two or more odorants to simulate competitive receptor binding, partial-agonist overshadowing, and antagonism (
-        <Cite doi="10.1073/pnas.1813230116" />; <Cite doi="10.7554/elife.34958" />).
-      </p>
-      <div style={{ marginTop: 10, display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
-        <span className="tiny muted">Try an example:</span>
-        {PRESETS.map((pr) => (
-          <button key={pr.label} type="button" className="btn btn-small" onClick={() => setMixture(pr.parts)} title={pr.note}>
-            {pr.label}
-          </button>
-        ))}
-      </div>
-      <details className="more" style={{ marginTop: 10 }}>
-        <summary>Model assumptions &amp; limits</summary>
-        <div className="body">
-          Each binder enters with its measured potency (EC50 or antagonist IC50) and intrinsic efficacy e<sub>i</sub> ∈ [0, 1].
-          When a competitive antagonist (e.g. undecanal at OR1D2; <Cite doi="10.1126/science.1080376" />) or partial agonist
-          competes with a full agonist, effective efficacy e<sub>mix</sub> drops below 1 and suppresses receptor output. Most
-          human OR pairs in M2OR have not been screened for antagonism (<Cite doi="10.1016/j.cub.2020.04.086" />), and blended
-          descriptor words are a component-weighted summary rather than configural odor synthesis. <Prov kind="schematic" />
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap", marginBottom: 12 }}>
+        <h1 style={{ margin: 0 }}>Mixtures</h1>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 6, alignItems: "center" }}>
+          <span className="tiny muted">Presets:</span>
+          {PRESETS.map((pr) => (
+            <button key={pr.label} type="button" className="chip-btn" onClick={() => setMixture(pr.parts)} title={pr.note}>
+              {pr.label}
+            </button>
+          ))}
         </div>
-      </details>
+      </div>
 
       <div className="explorer" style={{ marginTop: 16 }}>
         <div style={{ minWidth: 0 }}>
@@ -299,254 +287,236 @@ export function MixtureScreen() {
           </div>
 
           {sim && stimulus && (
-            <>
-              <div className="panel">
-                <div className="panel-title">
-                  <h2>Mixture pattern</h2>
-                  <Prov kind={stimulus.provenance} />
-                </div>
-                <div className="seg" style={{ marginBottom: 10 }} role="group" aria-label="Colour the barcode by">
-                  <button aria-pressed={colourBy === "activation"} onClick={() => setColourBy("activation")}>
-                    Colour by activation
-                  </button>
-                  <button aria-pressed={colourBy === "component"} onClick={() => setColourBy("component")}>
-                    Colour by component
-                  </button>
-                </div>
-                <ReceptorGrid
-                  receptors={data.receptors}
-                  values={patternValues}
-                  columns={36}
-                  cell={14}
-                  onSelect={(g) => go(`/receptors/${g}`)}
-                  label={
-                    colourBy === "component"
-                      ? `Mixture receptor pattern, each receptor in the colour of the component that drives it most: ${sim.active.length} receptors respond at ${formatConc(conc)} total concentration.`
-                      : `Mixture receptor pattern: ${sim.active.length} receptors respond at ${formatConc(conc)} total concentration.`
-                  }
-                />
-                <div style={{ marginTop: 8 }}>
-                  {colourBy === "component" ? (
-                    <>
-                      <ComponentLegend components={normalised} colors={colors.byId} />
-                      <p className="tiny muted" style={{ marginTop: 6 }}>
-                        Each receptor takes the colour of the component supplying most of its drive; the shade still reads as
-                        activation, pale to saturated. A receptor driven by two components therefore shows only its main one —
-                        the table below gives the full split.
-                      </p>
-                    </>
-                  ) : (
-                    <GridLegend compact />
-                  )}
-                </div>
-                <ExportButtons
-                  acts={sim.acts}
-                  meta={{
-                    stimulus: normalised.map((c) => c.stimulus.label).join(" + "),
-                    kind: "mixture",
-                    provenance: stimulus.provenance,
-                    concentration: conc,
-                    components: normalised.map((c) => ({ name: c.stimulus.label, fraction: c.fraction })),
-                    genotypes: profile.genotypes,
-                  }}
-                />
-                <div className="export-row">
-                  <ShareButton path="/mixtures" state={{ logConc, mixture: parts, genotypes: profile.genotypes }} />
-                </div>
-              </div>
-
+            <div className="disclosure-stack" style={{ marginTop: 14 }}>
               {temporalTrajectory.length > 0 && (
-                <div className="panel">
-                  <div className="panel-title">
-                    <div>
-                      <h2>Dynamic temporal mixture evolution (0 s → 30 min)</h2>
-                      <span className="tiny muted">
-                        Couples 25 °C vapor-pressure evaporation, competitive OR re-equilibration, and CN I vs. CN V habituation
-                      </span>
-                    </div>
-                    <span
-                      className="prov prov-schematic"
-                      title="Computational hypothesis: combines vapor-pressure depletion, competitive receptor binding, and neural habituation scales pending headspace GC-MS and time-intensity panel validation"
-                    >
-                      Computational Hypothesis
+                <details className="disclosure">
+                  <summary>
+                    <span className="disclosure-title">Temporal mixture evolution (0 s → 30 min)</span>
+                    <span className="disclosure-meta">
+                      <span>Top-to-base dry-down</span>
+                      <span className="prov prov-schematic">Hypothesis</span>
                     </span>
-                  </div>
-                  <div className="table-scroll">
-                    <table className="data">
-                      <thead>
-                        <tr>
-                          <th>Exposure / headspace epoch</th>
-                          <th>Perceptual drive balance</th>
-                          <th>Dominant odor notes</th>
-                          <th className="num">Suppressed ORs</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {temporalTrajectory.map((snap) => (
-                          <tr key={snap.timeSec}>
-                            <td>
-                              <strong>{snap.phaseLabel}</strong>
-                              <div className="tiny muted">{snap.phaseSubtitle}</div>
-                            </td>
-                            <td className="tiny">
-                              <span className="share-bar" aria-hidden>
-                                {snap.componentShares.map((cs) => (
-                                  <span
-                                    key={cs.id}
-                                    style={{
-                                      width: `${cs.perceptualDriveShare * 100}%`,
-                                      background: colors.byId.get(cs.id) ?? pal.muted,
-                                    }}
-                                  />
-                                ))}
-                              </span>
-                              {snap.componentShares.map((cs, idx) => (
-                                <span key={cs.id} style={{ whiteSpace: "nowrap" }}>
-                                  {idx > 0 && " · "}
-                                  <Swatch color={colors.byId.get(cs.id) ?? pal.muted} />
-                                  {cs.label} <strong>{Math.round(cs.perceptualDriveShare * 100)}%</strong>{" "}
-                                  <span className="muted">({cs.volatilityNote})</span>
-                                </span>
-                              ))}
-                            </td>
-                            <td className="tiny">
-                              {snap.topDescriptors.length > 0
-                                ? snap.topDescriptors
-                                    .slice(0, 4)
-                                    .map((d) => d.label)
-                                    .join(", ")
-                                : "—"}
-                            </td>
-                            <td className="num">{snap.suppressedReceptorCount}</td>
+                  </summary>
+                  <div className="disclosure-body">
+                    <div className="table-scroll">
+                      <table className="data">
+                        <thead>
+                          <tr>
+                            <th>Epoch</th>
+                            <th>Perceptual drive balance</th>
+                            <th>Dominant notes</th>
+                            <th className="num">Suppressed ORs</th>
                           </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
-              )}
-
-              <div className="panel">
-                <div className="panel-title">
-                  <h2>Where the components meet</h2>
-                  <span className="tiny muted">
-                    {cooperative.length} shared receptors
-                    {suppressedList.length > 0 && ` · ${suppressedList.length} suppressed by antagonism / partial efficacy`}
-                  </span>
-                </div>
-                {cooperative.length ? (
-                  <div className="table-scroll">
-                    <table className="data">
-                      <thead>
-                        <tr>
-                          <th>Receptor</th>
-                          <th className="num">Mixture EC50</th>
-                          <th className="num">e<sub>mix</sub></th>
-                          <th className="num">Best single</th>
-                          <th>Who binds &amp; drives it</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {cooperative.slice(0, 24).map((r) => {
-                          const supPct = Math.round(antagonistSuppression(r, conc) * 100);
-                          return (
-                            <tr key={r.receptor}>
+                        </thead>
+                        <tbody>
+                          {temporalTrajectory.map((snap) => (
+                            <tr key={snap.timeSec}>
                               <td>
-                                <a className="mono" href={`#/receptors/${r.receptor}`}>
-                                  {r.receptor}
-                                </a>
+                                <strong>{snap.phaseLabel}</strong>
+                                <div className="tiny muted">{snap.phaseSubtitle}</div>
                               </td>
-                              <td className="num">
-                                {r.ec50 !== null ? formatConc(r.ec50) : "–"}
-                                {r.qualitative && <abbr title="Rests partly on screening-only data"> ?</abbr>}
-                              </td>
-                              <td className="num">
-                                <span style={r.suppressed ? { color: "var(--accent)", fontWeight: 600 } : undefined}>
-                                  {r.efficacy.toFixed(2)}
-                                </span>
-                                {r.antagonised && supPct > 0 && (
-                                  <span className="tiny muted" title="Reduction vs agonist(s) at the same partial concentration">
-                                    {" "}
-                                    (−{supPct}%)
-                                  </span>
-                                )}
-                              </td>
-                              <td className="num">{r.bestSingleEc50 !== null ? formatConc(r.bestSingleEc50) : "–"}</td>
                               <td className="tiny">
                                 <span className="share-bar" aria-hidden>
-                                  {r.contributions.map((c) => (
+                                  {snap.componentShares.map((cs) => (
                                     <span
-                                      key={c.component}
-                                      style={{ width: `${c.share * 100}%`, background: colors.byLabel.get(c.component) ?? pal.muted }}
+                                      key={cs.id}
+                                      style={{
+                                        width: `${cs.perceptualDriveShare * 100}%`,
+                                        background: colors.byId.get(cs.id) ?? pal.muted,
+                                      }}
                                     />
                                   ))}
                                 </span>
-                                {r.contributions.map((c, i) => (
-                                  <span key={c.component} style={{ whiteSpace: "nowrap" }}>
-                                    {i > 0 && " · "}
-                                    <Swatch color={colors.byLabel.get(c.component) ?? pal.muted} />
-                                    {c.component} <span className="muted">{Math.round(c.share * 100)}%</span>
-                                  </span>
-                                ))}
-                                {r.antagonists.map((ant) => (
-                                  <span key={ant.component} style={{ whiteSpace: "nowrap", color: "var(--accent)" }}>
-                                    {" · "}
-                                    <Swatch color={colors.byLabel.get(ant.component) ?? pal.accent} />
-                                    {ant.component} (antagonist, {Math.round(ant.occupancyShare * 100)}% site occupancy)
+                                {snap.componentShares.map((cs, idx) => (
+                                  <span key={cs.id} style={{ whiteSpace: "nowrap" }}>
+                                    {idx > 0 && " · "}
+                                    <Swatch color={colors.byId.get(cs.id) ?? pal.muted} />
+                                    {cs.label} <strong>{Math.round(cs.perceptualDriveShare * 100)}%</strong>{" "}
+                                    <span className="muted">({cs.volatilityNote})</span>
                                   </span>
                                 ))}
                               </td>
+                              <td className="tiny">
+                                {snap.topDescriptors.length > 0
+                                  ? snap.topDescriptors
+                                      .slice(0, 4)
+                                      .map((d) => d.label)
+                                      .join(", ")
+                                  : "—"}
+                              </td>
+                              <td className="num">{snap.suppressedReceptorCount}</td>
                             </tr>
-                          );
-                        })}
-                      </tbody>
-                    </table>
-                  </div>
-                ) : (
-                  <p className="small muted">
-                    No receptor is activated by more than one component, so at this ratio the mixture is just the union of its
-                    parts.
-                  </p>
-                )}
-                <p className="tiny muted" style={{ marginTop: 6 }}>
-                  “Mixture EC50” is the total concentration at which the mixture half-activates that receptor. It is never more
-                  potent than the best single component, because at a fixed total concentration adding a weaker partner dilutes
-                  the stronger one.
-                </p>
-              </div>
-
-              <div className="panel">
-                <div className="panel-title">
-                  <h2>Each component alone</h2>
-                  <span className="tiny muted">same total concentration, for comparison</span>
-                </div>
-                <div style={{ display: "grid", gap: 10 }}>
-                  {singles.map((single) => (
-                    <div key={single.label}>
-                      <div className="plot-title">
-                        <span>
-                          <Swatch color={colors.byLabel.get(single.label) ?? pal.muted} />
-                          {single.label}
-                        </span>
-                        <strong>{single.sim.active.length} respond</strong>
-                      </div>
-                      <ReceptorGrid
-                        receptors={data.receptors}
-                        values={single.sim.acts.map((act) => ({
-                          mode: "activation" as const,
-                          act,
-                          ramp: ramps.get(single.label),
-                        }))}
-                        columns={44}
-                        cell={8}
-                        label={`${single.label} alone: ${single.sim.active.length} receptors respond`}
-                        showClassLabels={false}
-                      />
+                          ))}
+                        </tbody>
+                      </table>
                     </div>
-                  ))}
+                  </div>
+                </details>
+              )}
+
+              <details className="disclosure">
+                <summary>
+                  <span className="disclosure-title">432-receptor mixture barcode &amp; export</span>
+                  <span className="disclosure-meta">
+                    <span>{sim.active.length} active ORs</span>
+                    <Prov kind={stimulus.provenance} />
+                  </span>
+                </summary>
+                <div className="disclosure-body">
+                  <div className="seg" style={{ marginBottom: 10 }} role="group" aria-label="Colour the barcode by">
+                    <button aria-pressed={colourBy === "activation"} onClick={() => setColourBy("activation")}>
+                      Colour by activation
+                    </button>
+                    <button aria-pressed={colourBy === "component"} onClick={() => setColourBy("component")}>
+                      Colour by component
+                    </button>
+                  </div>
+                  <ReceptorGrid
+                    receptors={data.receptors}
+                    values={patternValues}
+                    columns={36}
+                    cell={14}
+                    onSelect={(g) => go(`/receptors/${g}`)}
+                    label={`Mixture receptor pattern: ${sim.active.length} receptors respond at ${formatConc(conc)} total concentration.`}
+                  />
+                  <div style={{ marginTop: 8 }}>
+                    {colourBy === "component" ? <ComponentLegend components={normalised} colors={colors.byId} /> : <GridLegend compact />}
+                  </div>
+                  <ExportButtons
+                    acts={sim.acts}
+                    meta={{
+                      stimulus: normalised.map((c) => c.stimulus.label).join(" + "),
+                      kind: "mixture",
+                      provenance: stimulus.provenance,
+                      concentration: conc,
+                      components: normalised.map((c) => ({ name: c.stimulus.label, fraction: c.fraction })),
+                      genotypes: profile.genotypes,
+                    }}
+                  />
+                  <div className="export-row">
+                    <ShareButton path="/mixtures" state={{ logConc, mixture: parts, genotypes: profile.genotypes }} />
+                  </div>
                 </div>
-              </div>
-            </>
+              </details>
+
+              <details className="disclosure">
+                <summary>
+                  <span className="disclosure-title">Shared receptors &amp; competitive antagonism</span>
+                  <span className="disclosure-meta">
+                    <span>
+                      {cooperative.length} shared
+                      {suppressedList.length > 0 ? ` · ${suppressedList.length} suppressed` : ""}
+                    </span>
+                  </span>
+                </summary>
+                <div className="disclosure-body">
+                  {cooperative.length ? (
+                    <div className="table-scroll">
+                      <table className="data">
+                        <thead>
+                          <tr>
+                            <th>Receptor</th>
+                            <th className="num">Mixture EC50</th>
+                            <th className="num">e<sub>mix</sub></th>
+                            <th className="num">Best single</th>
+                            <th>Who binds &amp; drives it</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {cooperative.slice(0, 24).map((r) => {
+                            const supPct = Math.round(antagonistSuppression(r, conc) * 100);
+                            return (
+                              <tr key={r.receptor}>
+                                <td>
+                                  <a className="mono" href={`#/receptors/${r.receptor}`}>
+                                    {r.receptor}
+                                  </a>
+                                </td>
+                                <td className="num">
+                                  {r.ec50 !== null ? formatConc(r.ec50) : "–"}
+                                  {r.qualitative && <abbr title="Rests partly on screening-only data"> ?</abbr>}
+                                </td>
+                                <td className="num">
+                                  <span style={r.suppressed ? { color: "var(--accent)", fontWeight: 600 } : undefined}>
+                                    {r.efficacy.toFixed(2)}
+                                  </span>
+                                  {r.antagonised && supPct > 0 && <span className="tiny muted"> (−{supPct}%)</span>}
+                                </td>
+                                <td className="num">{r.bestSingleEc50 !== null ? formatConc(r.bestSingleEc50) : "–"}</td>
+                                <td className="tiny">
+                                  <span className="share-bar" aria-hidden>
+                                    {r.contributions.map((c) => (
+                                      <span
+                                        key={c.component}
+                                        style={{ width: `${c.share * 100}%`, background: colors.byLabel.get(c.component) ?? pal.muted }}
+                                      />
+                                    ))}
+                                  </span>
+                                  {r.contributions.map((c, i) => (
+                                    <span key={c.component} style={{ whiteSpace: "nowrap" }}>
+                                      {i > 0 && " · "}
+                                      <Swatch color={colors.byLabel.get(c.component) ?? pal.muted} />
+                                      {c.component} <span className="muted">{Math.round(c.share * 100)}%</span>
+                                    </span>
+                                  ))}
+                                  {r.antagonists.map((ant) => (
+                                    <span key={ant.component} style={{ whiteSpace: "nowrap", color: "var(--accent)" }}>
+                                      {" · "}
+                                      <Swatch color={colors.byLabel.get(ant.component) ?? pal.accent} />
+                                      {ant.component} (antagonist, {Math.round(ant.occupancyShare * 100)}%)
+                                    </span>
+                                  ))}
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+                  ) : (
+                    <p className="small muted" style={{ margin: 0 }}>
+                      No receptor is activated by more than one component at this ratio.
+                    </p>
+                  )}
+                </div>
+              </details>
+
+              <details className="disclosure">
+                <summary>
+                  <span className="disclosure-title">Individual component patterns</span>
+                  <span className="disclosure-meta">
+                    <span>{singles.length} components</span>
+                  </span>
+                </summary>
+                <div className="disclosure-body">
+                  <div style={{ display: "grid", gap: 10 }}>
+                    {singles.map((single) => (
+                      <div key={single.label}>
+                        <div className="plot-title">
+                          <span>
+                            <Swatch color={colors.byLabel.get(single.label) ?? pal.muted} />
+                            {single.label}
+                          </span>
+                          <strong>{single.sim.active.length} respond</strong>
+                        </div>
+                        <ReceptorGrid
+                          receptors={data.receptors}
+                          values={single.sim.acts.map((act) => ({
+                            mode: "activation" as const,
+                            act,
+                            ramp: ramps.get(single.label),
+                          }))}
+                          columns={44}
+                          cell={8}
+                          label={`${single.label} alone: ${single.sim.active.length} receptors respond`}
+                          showClassLabels={false}
+                        />
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </details>
+            </div>
           )}
         </div>
 
@@ -554,11 +524,18 @@ export function MixtureScreen() {
           {descriptors.length > 0 && (
             <div className="panel">
               <div className="panel-title">
-                <h2>Blended words</h2>
+                <h2>Blended odor profile</h2>
                 <Prov kind="schematic" />
               </div>
+              <div className="smell-words-lg" style={{ marginBottom: 12 }}>
+                {descriptors.slice(0, 6).map((d, idx) => (
+                  <span key={d.label} className={`smell-pill${idx < 3 ? " primary" : ""}`}>
+                    {d.label} <small>{Math.round(d.weight * 100)}%</small>
+                  </span>
+                ))}
+              </div>
               <div className="bars">
-                {descriptors.map((d) => (
+                {descriptors.slice(0, 8).map((d) => (
                   <div className="row" key={d.label}>
                     <span>{d.label}</span>
                     <span className="bar stack" title={`from ${d.from.join(", ")}`}>
@@ -579,32 +556,27 @@ export function MixtureScreen() {
               <div style={{ marginTop: 8 }}>
                 <ComponentLegend components={normalised} colors={colors.byId} />
               </div>
-              <p className="source-line" style={{ marginTop: 8 }}>
-                Each component's reported words, weighted by how much receptor drive it contributes. This is a blend for
-                display: a real mixture is not the sum of its parts, and new qualities can appear that none of the components
-                has.
-              </p>
             </div>
           )}
-          <div className="panel">
-            <h2>The competitive-binding model</h2>
-            <p className="small">
-              At one receptor, agonists and antagonists compete for the same orthosteric site (<Cite doi="10.1073/pnas.1813230116" />):
-            </p>
-            <p className="mono small" style={{ background: "var(--surface-2)", padding: "8px 10px", borderRadius: "var(--radius)" }}>
-              a = Σ(e<sub>i</sub>·C<sub>i</sub>/K<sub>i</sub>) / (1 + Σ(C<sub>j</sub>/K<sub>j</sub>))
-            </p>
-            <p className="small">
-              Writing C<sub>i</sub> = f<sub>i</sub>·C gives an effective Hill curve with EC50<sub>mix</sub> = 1 / Σ(f<sub>j</sub>/K
-              <sub>j</sub>) and maximal efficacy e<sub>mix</sub> = Σ(e<sub>i</sub>·f<sub>i</sub>/K<sub>i</sub>) / Σ(f<sub>j</sub>/K
-              <sub>j</sub>) ∈ [0, 1].
-            </p>
-            <p className="small muted">
-              Full agonists have e<sub>i</sub> = 1, partial agonists from continuous DR fits have 0 &lt; e<sub>i</sub> &lt; 1, and
-              competitive antagonists have e<sub>i</sub> = 0 — lowering e<sub>mix</sub> and suppressing receptor output when mixed
-              with an agonist.
-            </p>
-          </div>
+
+          <details className="disclosure" style={{ marginTop: descriptors.length > 0 ? 10 : 0 }}>
+            <summary>
+              <span className="disclosure-title">Competitive-binding model &amp; limits</span>
+            </summary>
+            <div className="disclosure-body">
+              <p className="small">
+                Agonists and antagonists compete for the same orthosteric site (<Cite doi="10.1073/pnas.1813230116" />;{" "}
+                <Cite doi="10.7554/elife.34958" />):
+              </p>
+              <p className="mono tiny" style={{ background: "var(--surface-2)", padding: "7px 10px", borderRadius: "var(--radius)" }}>
+                a = Σ(e<sub>i</sub>·C<sub>i</sub>/K<sub>i</sub>) / (1 + Σ(C<sub>j</sub>/K<sub>j</sub>))
+              </p>
+              <p className="tiny muted" style={{ marginBottom: 0 }}>
+                Competitive antagonists (<Cite doi="10.1126/science.1080376" />) have e<sub>i</sub> = 0, lowering e<sub>mix</sub> and
+                suppressing output. Blended odor notes are a drive-weighted summary rather than configural odor synthesis.
+              </p>
+            </div>
+          </details>
         </aside>
       </div>
     </div>

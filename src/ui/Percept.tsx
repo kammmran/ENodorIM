@@ -61,111 +61,114 @@ export function PerceptPanel({ odorant, sim, profile }: { odorant: Odorant; sim:
           </>
         ) : null}
       </div>
-      {keller && (
-        <div>
-          <div className="bars">
-            {[
-              ["Intensity", keller.intensity],
-              ["Pleasantness", keller.pleasantness],
-            ].map(([k, v]) => (
-              <div className="row" key={k as string}>
-                <span>{k}</span>
-                <span className="bar">
-                  <span style={{ width: `${v ?? 0}%`, background: "var(--ink-2)" }} />
-                </span>
-                <span className="num">{v === null ? "–" : (v as number).toFixed(0)}/100</span>
-              </div>
-            ))}
-            {Object.entries(keller.descriptors)
-              .slice(0, 5)
-              .map(([k, v]) => (
-                <div className="row" key={k}>
-                  <span>{k}</span>
-                  <span className="bar">
-                    <span style={{ width: `${v.share * 100}%` }} />
-                  </span>
-                  <span className="num">{Math.round(v.share * 100)}%</span>
-                </div>
-              ))}
-          </div>
-          <div className="source-line">
-            <Prov kind="measured" /> Mean ratings of {keller.n_panelists} panelists ({keller.source === "keller_2012" ? "Keller et al. 2012" : `dilution ${keller.dilution}`}); bars below: share of
-            panelists who used each word. <Cite doi={keller.source === "keller_2012" ? "10.1186/1471-2202-13-122" : KELLER_DOI} />
-          </div>
-        </div>
-      )}
-      {drav && (
-        <div>
-          <div className="bars">
-            {Object.entries(drav.applicability)
-              .slice(0, 5)
-              .map(([k, v]) => (
-                <div className="row" key={k}>
-                  <span>{k.toLowerCase()}</span>
-                  <span className="bar">
-                    <span style={{ width: `${Math.min(100, v)}%`, background: "var(--series-2)" }} />
-                  </span>
-                  <span className="num">{v.toFixed(0)}%</span>
-                </div>
-              ))}
-          </div>
-          <div className="source-line">
-            <Prov kind="measured" /> Percent applicability, Dravnieks <em>Atlas of Odor Character Profiles</em> (1985), via Pyrfume
-          </div>
-        </div>
-      )}
       {!leff && !keller && !drav && <p className="small muted">No openly licensed descriptor data for this odorant.</p>}
-      {cases.map((c) => {
-        const g = profile.genotypes[c.id] ?? c.genotypes[0].id;
-        const per = c.genotypes.find((x) => x.id === g)?.perception;
-        return (
-          <div key={c.id} className="note accent">
-            <strong className="mono">{c.receptor}</strong> genotype <strong>{g}</strong>. {per && <>{per} </>}
-            {c.perception} <Cite doi={c.doi} />
-            {c.curation && (
-              <div className="tiny" style={{ marginTop: 4 }}>
-                {c.curation}
-              </div>
-            )}
-            {c.conflict && (
-              <div className="tiny" style={{ marginTop: 4 }}>
-                Conflicting data: {c.conflict.text} <Cite doi={c.conflict.doi} />
-              </div>
-            )}
-          </div>
-        );
-      })}
-      <div>
-        <div className="eyebrow">Model outputs</div>
-        <div className="bars" style={{ marginTop: 6 }}>
-          <div className="row">
-            <span>Detection</span>
-            <span className="bar" aria-hidden>
-              <span style={{ width: `${Math.min(100, (sim.drive / (sim.threshold * 4)) * 100)}%`, background: "var(--act-2)" }} />
-              <span style={{ position: "absolute", left: "25%", top: -3, bottom: -3, width: 2, background: "var(--ink)" }} />
-            </span>
-            <span className="num">{sim.detected ? "above" : "below"}</span>
-          </div>
-          <div className="row">
-            <span>Late appraisal</span>
-            <span className="bar" aria-hidden>
-              <span style={{ width: `${sim.appraisal * 100}%`, background: "var(--act-2)" }} />
-            </span>
-            <span className="num">{sim.appraisal.toFixed(2)}</span>
-          </div>
+
+      {keller && (keller.pleasantness !== null || keller.intensity !== null) && (
+        <div className="tiny muted">
+          Panel mean ({keller.n_panelists} subjects):{" "}
+          {keller.pleasantness !== null && <>Pleasantness <strong>{keller.pleasantness.toFixed(0)}/100</strong> · </>}
+          {keller.intensity !== null && <>Intensity <strong>{keller.intensity.toFixed(0)}/100</strong></>}
         </div>
-        <div className="source-line">
-          <Prov kind="schematic" /> Total neuron drive {sim.drive.toFixed(2)} vs threshold {sim.threshold.toFixed(3)} (tick)
-          {thr !== 1 && <> · threshold ×{thr.toFixed(2)} for this profile (illustrative)</>}
-          {appr !== 1 && <> · appraisal ×{appr.toFixed(2)} (illustrative)</>}
-        </div>
-      </div>
-      {unpleasant && (
-        <p className="small muted">
-          Rated unpleasant on average (pleasantness {keller!.pleasantness!.toFixed(0)}/100). For unpleasant odors a motor-cortex response appears
-          300–400 ms after odor onset, before a fast avoidance movement (<Cite doi="10.1073/pnas.2101209118" />).
-        </p>
       )}
+
+      <details className="more">
+        <summary>Panel distributions, genetics &amp; model outputs</summary>
+        <div className="body" style={{ display: "grid", gap: 12 }}>
+          {keller && (
+            <div>
+              <div className="bars">
+                {[
+                  ["Intensity", keller.intensity],
+                  ["Pleasantness", keller.pleasantness],
+                ].map(([k, v]) => (
+                  <div className="row" key={k as string}>
+                    <span>{k}</span>
+                    <span className="bar">
+                      <span style={{ width: `${v ?? 0}%`, background: "var(--ink-2)" }} />
+                    </span>
+                    <span className="num">{v === null ? "–" : (v as number).toFixed(0)}/100</span>
+                  </div>
+                ))}
+                {Object.entries(keller.descriptors)
+                  .slice(0, 5)
+                  .map(([k, v]) => (
+                    <div className="row" key={k}>
+                      <span>{k}</span>
+                      <span className="bar">
+                        <span style={{ width: `${v.share * 100}%` }} />
+                      </span>
+                      <span className="num">{Math.round(v.share * 100)}%</span>
+                    </div>
+                  ))}
+              </div>
+              <div className="source-line">
+                <Prov kind="measured" /> {keller.n_panelists} panelists ({keller.source === "keller_2012" ? "Keller et al. 2012" : `dilution ${keller.dilution}`}).{" "}
+                <Cite doi={keller.source === "keller_2012" ? "10.1186/1471-2202-13-122" : KELLER_DOI} />
+              </div>
+            </div>
+          )}
+          {drav && (
+            <div>
+              <div className="bars">
+                {Object.entries(drav.applicability)
+                  .slice(0, 5)
+                  .map(([k, v]) => (
+                    <div className="row" key={k}>
+                      <span>{k.toLowerCase()}</span>
+                      <span className="bar">
+                        <span style={{ width: `${Math.min(100, v)}%`, background: "var(--series-2)" }} />
+                      </span>
+                      <span className="num">{v.toFixed(0)}%</span>
+                    </div>
+                  ))}
+              </div>
+              <div className="source-line">
+                <Prov kind="measured" /> Dravnieks (1985) percent applicability
+              </div>
+            </div>
+          )}
+          {cases.map((c) => {
+            const g = profile.genotypes[c.id] ?? c.genotypes[0].id;
+            const per = c.genotypes.find((x) => x.id === g)?.perception;
+            return (
+              <div key={c.id} className="note accent">
+                <strong className="mono">{c.receptor}</strong> genotype <strong>{g}</strong>. {per && <>{per} </>}
+                {c.perception} <Cite doi={c.doi} />
+              </div>
+            );
+          })}
+          <div>
+            <div className="eyebrow">Model outputs</div>
+            <div className="bars" style={{ marginTop: 6 }}>
+              <div className="row">
+                <span>Detection</span>
+                <span className="bar" aria-hidden>
+                  <span style={{ width: `${Math.min(100, (sim.drive / (sim.threshold * 4)) * 100)}%`, background: "var(--act-2)" }} />
+                  <span style={{ position: "absolute", left: "25%", top: -3, bottom: -3, width: 2, background: "var(--ink)" }} />
+                </span>
+                <span className="num">{sim.detected ? "above" : "below"}</span>
+              </div>
+              <div className="row">
+                <span>Late appraisal</span>
+                <span className="bar" aria-hidden>
+                  <span style={{ width: `${sim.appraisal * 100}%`, background: "var(--act-2)" }} />
+                </span>
+                <span className="num">{sim.appraisal.toFixed(2)}</span>
+              </div>
+            </div>
+            <div className="source-line">
+              <Prov kind="schematic" /> Drive {sim.drive.toFixed(2)} vs threshold {sim.threshold.toFixed(3)}
+              {thr !== 1 && <> · threshold ×{thr.toFixed(2)}</>}
+              {appr !== 1 && <> · appraisal ×{appr.toFixed(2)}</>}
+            </div>
+          </div>
+          {unpleasant && (
+            <p className="tiny muted" style={{ margin: 0 }}>
+              Motor-cortex avoidance response 300–400 ms after onset (<Cite doi="10.1073/pnas.2101209118" />).
+            </p>
+          )}
+        </div>
+      </details>
     </div>
   );
 }
