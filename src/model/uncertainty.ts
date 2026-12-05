@@ -1,6 +1,8 @@
 // Pure TypeScript uncertainty quantification, isotonic probability calibration,
 // finite-sample split conformal prediction sets, applicability domain (AD / OOD),
-// and evidence-source confidence decomposition. Zero React imports.
+// quantitative human psychophysical perception intervals, and confidence decomposition. Zero React imports.
+
+import { bitSet } from "./learned";
 
 export type DomainStatus = "in_domain" | "borderline" | "out_of_domain";
 export type ConfidenceTier = "high" | "moderate" | "low";
@@ -16,12 +18,79 @@ export interface CalibrationSpec {
   prob_threshold_80: number;
   empirical_coverage_90: number;
   mean_conformal_set_size_90: number;
+  median_conformal_set_size_90?: number;
+  iqr_conformal_set_size_90?: [number, number];
+  p90_conformal_set_size_90?: number;
+  compact_set_le5_share?: number;
+  class_conditional_coverage?: {
+    descriptor: string;
+    n_heldout_positives: number;
+    scaffold_auroc: number;
+    set_coverage_90: number;
+    class_in_set_recall_90: number;
+    mean_set_size: number;
+  }[];
+  scaffold_family_breakdown?: {
+    family: string;
+    label: string;
+    n_molecules: number;
+    n_unique_scaffolds: number;
+    scaffold_auroc: number | null;
+    top3_hit_rate: number;
+    conformal_90_coverage: number;
+    mean_set_size: number;
+  }[];
   raw_ece: number;
   calibrated_ece: number;
   raw_brier: number;
   calibrated_brier: number;
   reliability_raw: { bin_mid: number; count: number; mean_pred: number; empirical_rate: number }[];
   reliability_calibrated: { bin_mid: number; count: number; mean_pred: number; empirical_rate: number }[];
+}
+
+export interface HumanPerceptionHeadSpec {
+  intercept: number;
+  phys_weights: number[];
+  receptor_weights: number[];
+  descriptor_weights: number[];
+  bit_weights: number[];
+  q_hat_90: number;
+  cv: {
+    n_molecules: number;
+    pearson_r: number;
+    spearman_rho: number;
+    p_two_sided: number;
+    mae: number;
+    rmse: number;
+    q_hat_90: number;
+    conformal_90_coverage: number;
+  };
+}
+
+export interface HumanPerceptionModelSpec {
+  method: string;
+  trained_on: string;
+  phys_features: string[];
+  receptor_names: string[];
+  descriptor_names: string[];
+  bit_indices: number[];
+  targets: {
+    pleasantness: HumanPerceptionHeadSpec;
+    pleasantness_sd: HumanPerceptionHeadSpec;
+    intensity: HumanPerceptionHeadSpec;
+    intensity_sd: HumanPerceptionHeadSpec;
+  };
+}
+
+export interface HumanPerceptionPrediction {
+  pleasantness: number;
+  pleasantnessCi90: [number, number];
+  pleasantnessPopulationSd: number;
+  intensity: number;
+  intensityCi90: [number, number];
+  intensityPopulationSd: number;
+  valenceLabel: "pleasant" | "neutral-balanced" | "unpleasant / aversive";
+  intensityLabel: "strong / potent" | "moderate" | "faint / subtle";
 }
 
 export interface ApplicabilityDomainSpec {
@@ -344,4 +413,149 @@ export function buildCalibratedOdorProfile(opts: {
   }
 
   return out.sort((a, b) => b.calibratedProb - a.calibratedProb || a.label.localeCompare(b.label));
+}
+
+function countSub(s: string, sub: string): number {
+  return s.split(sub).length - 1;
+}
+
+/**
+ * Deterministic canonical-SMILES volatility & functional-group basis features,
+ * bit-for-bit identical to `canonical_smiles_phys_features` in Python.
+ */
+export function canonicalSmilesPhysFeatures(smiles: string, fingerprint: Uint8Array): number[] {
+  const nCl = countSub(smiles, "Cl");
+  const nBr = countSub(smiles, "Br");
+  const rem = smiles.split("Cl").join("").split("Br").join("");
+  const nC = countSub(rem, "C") + countSub(rem, "c");
+  const nO = countSub(rem, "O") + countSub(rem, "o");
+  const nN = countSub(rem, "N") + countSub(rem, "n");
+  const nS = countSub(rem, "S") + countSub(rem, "s");
+  const nHal = nCl + nBr + countSub(rem, "F") + countSub(rem, "I");
+  const nArom = countSub(rem, "c") + countSub(rem, "n") + countSub(rem, "o") + countSub(rem, "s");
+  const nDbl = countSub(rem, "=");
+  const nCarbonyl = countSub(rem, "=O");
+  const nHydroxylLike = Math.max(0, nO - nCarbonyl);
+  const heavy = nC + nO + nN + nS + nHal;
+  const bell8 = Math.exp(-(((heavy - 8.5) / 4.5) ** 2));
+  const bell14 = Math.exp(-(((heavy - 14.0) / 5.0) ** 2));
+  let bitsOn = 0;
+  const maxBits = fingerprint.length * 8;
+  for (let b = 0; b < maxBits; b++) {
+    if (bitSet(fingerprint, b)) bitsOn++;
+  }
+  return [
+    heavy / 15.0,
+    (heavy / 15.0) ** 2,
+    bell8,
+    bell14,
+    nO / 4.0,
+    nCarbonyl / 2.0,
+    nHydroxylLike / 3.0,
+    nN / 3.0,
+    nS / 2.0,
+    nArom / 6.0,
+    nDbl / 3.0,
+    bitsOn / 35.0,
+  ];
+}
+
+function evalPerceptionHead(
+  head: HumanPerceptionHeadSpec,
+  phys: number[],
+  recVec: number[],
+  descVec: number[],
+  fp: Uint8Array,
+  bitIndices: number[],
+  lo: number,
+  hi: number,
+): number {
+  let y = head.intercept;
+  for (let i = 0; i < head.phys_weights.length && i < phys.length; i++) y += head.phys_weights[i] * phys[i];
+  for (let i = 0; i < head.receptor_weights.length && i < recVec.length; i++) y += head.receptor_weights[i] * recVec[i];
+  for (let i = 0; i < head.descriptor_weights.length && i < descVec.length; i++) y += head.descriptor_weights[i] * descVec[i];
+  for (let i = 0; i < head.bit_weights.length && i < bitIndices.length; i++) {
+    if (bitSet(fp, bitIndices[i])) y += head.bit_weights[i];
+  }
+  return Math.max(lo, Math.min(hi, y));
+}
+
+/**
+ * Predict continuous human psychophysical Pleasantness (0–100), Intensity (0–100),
+ * inter-individual perceptual variability (SD across subjects), and exact finite-sample
+ * 90% split-conformal prediction intervals for any drawn or custom molecule.
+ */
+export function predictHumanPerception(opts: {
+  smiles: string;
+  fingerprint: Uint8Array;
+  learnedByReceptor: Map<string, { probability: number }>;
+  descriptors: { label: string; weight: number }[];
+  model: HumanPerceptionModelSpec;
+}): HumanPerceptionPrediction {
+  const { smiles, fingerprint, learnedByReceptor, descriptors, model } = opts;
+  const phys = canonicalSmilesPhysFeatures(smiles, fingerprint);
+  const recVec = model.receptor_names.map((r) => learnedByReceptor.get(r)?.probability ?? 0);
+  const descMap = new Map(descriptors.map((d) => [d.label.toLowerCase(), d.weight]));
+  const descVec = model.descriptor_names.map((d) => descMap.get(d.toLowerCase()) ?? 0);
+
+  const pleasantness = evalPerceptionHead(
+    model.targets.pleasantness,
+    phys,
+    recVec,
+    descVec,
+    fingerprint,
+    model.bit_indices,
+    0,
+    100,
+  );
+  const pleasantnessSd = evalPerceptionHead(
+    model.targets.pleasantness_sd,
+    phys,
+    recVec,
+    descVec,
+    fingerprint,
+    model.bit_indices,
+    5,
+    45,
+  );
+  const intensity = evalPerceptionHead(
+    model.targets.intensity,
+    phys,
+    recVec,
+    descVec,
+    fingerprint,
+    model.bit_indices,
+    0,
+    100,
+  );
+  const intensitySd = evalPerceptionHead(
+    model.targets.intensity_sd,
+    phys,
+    recVec,
+    descVec,
+    fingerprint,
+    model.bit_indices,
+    5,
+    45,
+  );
+
+  const qp = model.targets.pleasantness.q_hat_90;
+  const qi = model.targets.intensity.q_hat_90;
+
+  return {
+    pleasantness: Number(pleasantness.toFixed(1)),
+    pleasantnessCi90: [
+      Number(Math.max(0, pleasantness - qp).toFixed(1)),
+      Number(Math.min(100, pleasantness + qp).toFixed(1)),
+    ],
+    pleasantnessPopulationSd: Number(pleasantnessSd.toFixed(1)),
+    intensity: Number(intensity.toFixed(1)),
+    intensityCi90: [
+      Number(Math.max(0, intensity - qi).toFixed(1)),
+      Number(Math.min(100, intensity + qi).toFixed(1)),
+    ],
+    intensityPopulationSd: Number(intensitySd.toFixed(1)),
+    valenceLabel: pleasantness >= 54 ? "pleasant" : pleasantness >= 38 ? "neutral-balanced" : "unpleasant / aversive",
+    intensityLabel: intensity >= 62 ? "strong / potent" : intensity >= 34 ? "moderate" : "faint / subtle",
+  };
 }

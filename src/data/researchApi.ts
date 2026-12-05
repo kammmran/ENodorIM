@@ -6,10 +6,10 @@ import type { AppData } from "./load";
 import { loadInferenceArtifacts } from "./inferenceService";
 import { loadPredictBundle, predict } from "./predictService";
 import { buildCatalogEvidenceGraph } from "../model/evidenceGraph";
-import { combineReceptors } from "../model/mixture";
+import { combineReceptors, computeTemporalMixtureTrajectory } from "../model/mixture";
 import { stimulusFromData } from "../model/stimulus";
 import { evaluateTrigeminalAndTemporal } from "../model/trigeminal";
-import { assessApplicabilityDomain, buildCalibratedOdorProfile } from "../model/uncertainty";
+import { assessApplicabilityDomain, buildCalibratedOdorProfile, predictHumanPerception } from "../model/uncertainty";
 import { loadRDKit, parseMolecule } from "../ui/rdkit";
 
 export interface ENodorIMResearchAPI {
@@ -20,6 +20,7 @@ export interface ENodorIMResearchAPI {
   getReceptorProfile: (gene: string) => unknown;
   getEvidenceGraph: (odorantId: string) => unknown;
   computeMixture: (components: { id: string; fraction: number }[], concMolar?: number) => unknown[];
+  computeTemporalMixture: (components: { id: string; fraction: number }[], concMolar?: number) => unknown[];
 }
 
 export function attachResearchAPI(data: AppData): ENodorIMResearchAPI {
@@ -71,11 +72,21 @@ export function attachResearchAPI(data: AppData): ENodorIMResearchAPI {
         calibration: inf.calibration,
         domain,
       });
+      const humanPerception = inf.human_perception_model
+        ? predictHumanPerception({
+            smiles: parsed.smiles,
+            fingerprint: parsed.fingerprint,
+            learnedByReceptor: pred.learnedByReceptor,
+            descriptors: pred.descriptors,
+            model: inf.human_perception_model,
+          })
+        : null;
       return {
         smiles: parsed.smiles,
         inchikey: parsed.inchikey,
         applicabilityDomain: domain,
         calibratedDescriptors: calibrated,
+        humanPerception,
         trigeminal: evaluateTrigeminalAndTemporal({ smiles: parsed.smiles }),
         predictedReceptors: pred.receptors.slice(0, 15),
       };
@@ -109,6 +120,26 @@ export function attachResearchAPI(data: AppData): ENodorIMResearchAPI {
         })
         .filter((x): x is NonNullable<typeof x> => Boolean(x));
       return combineReceptors(resolved);
+    },
+    computeTemporalMixture: (components, concMolar = 1e-5) => {
+      const metaById = new Map();
+      const resolved = components
+        .map((c) => {
+          const od = data.odorantIndex.get(c.id);
+          if (!od) return null;
+          metaById.set(od.id, {
+            vpPa: od.physics?.vp_pa,
+            mw: od.mw,
+            logKam: od.physics?.log_kam,
+            smiles: od.smiles,
+          });
+          return {
+            stimulus: stimulusFromData(od, data.pairs.get(od.id)),
+            fraction: c.fraction,
+          };
+        })
+        .filter((x): x is NonNullable<typeof x> => Boolean(x));
+      return computeTemporalMixtureTrajectory({ components: resolved, conc: concMolar, metaById });
     },
   };
 

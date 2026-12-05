@@ -1,0 +1,30 @@
+cff-version: 1.2.0
+message: "If you use ENodorIM in scientific research, teaching, or benchmark comparisons, please cite this software."
+title: "ENodorIM 2.0: An Uncertainty-Aware Computational Olfaction and Human Chemosensation Research Platform"
+version: 2.0.0
+date-released: "2026-12-05"
+type: software
+license: MIT
+repository-code: "https://github.com/kammmran/ENodorIM"
+url: "https://kammmran.github.io/ENodorIM/"
+authors:
+  - family-names: "Heydarov"
+    given-names: "Kamran"
+keywords:
+  - computational olfaction
+  - human odorant receptors
+  - GPCR pharmacology
+  - conformal prediction
+  - uncertainty quantification
+  - trigeminal chemosensation
+  - psychophysics
+  - cheminformatics
+abstract: >-
+  ENodorIM 2.0 integrates 47,316 human olfactory receptor screening and dose-response
+  experiments (37,849 consensus ligand-receptor pairs across 432 human ORs), 7,135
+  odor-characterized volatile molecules across six curated sensory atlases, five
+  human psychophysical cohorts, 3D experimental cryo-EM and AlphaFold receptor
+  structures, cranial nerve V trigeminal chemosensation, isotonic-calibrated
+  split-conformal odor inference, quantitative human pleasantness and intensity
+  interval prediction, competitive and dynamic temporal mixture modeling, and
+  active-learning experimental prioritization in an open browser-native platform.

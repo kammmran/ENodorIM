@@ -17,6 +17,7 @@ export interface TrigeminalActivation {
   sensation: string;
   potency: number; // 0–1 estimated mucosal somatosensory drive at current/standard concentration
   provenance: Provenance;
+  isHypothesis?: boolean;
   doi: string;
   mechanism: string;
 }
@@ -30,6 +31,8 @@ export interface ChemosensorySubsystemReport {
     peakSec: number;
     habituationHalfLifeSec: number;
     adaptationRegime: "fast_phasic" | "intermediate_olfactory" | "slow_trigeminal_coactivation";
+    isComputationalHypothesis: boolean;
+    validationNote: string;
     note: string;
   };
 }
@@ -178,13 +181,14 @@ export function evaluateTrigeminalAndTemporal(opts: {
         sensation: c.sensation,
         potency,
         provenance: "measured",
+        isHypothesis: false,
         doi: c.doi,
         mechanism: c.mechanism,
       });
     }
   } else if (smiles) {
     const s = smiles.trim();
-    // Structural SMARTS-like motif heuristics for novel/custom molecules (provenance: "predicted")
+    // Structural SMARTS-like motif heuristics for novel/custom molecules (computational hypothesis)
     // 1) α,β-unsaturated carbonyl / isothiocyanate -> TRPA1 electrophile
     if (/C=CC=O|C=CC\(=O\)|N=C=S/.test(s)) {
       channels.push({
@@ -192,8 +196,9 @@ export function evaluateTrigeminalAndTemporal(opts: {
         sensation: "sharp, pungent irritation (electrophilic motif)",
         potency: Number((concUm / (concUm + 30)).toFixed(2)),
         provenance: "predicted",
+        isHypothesis: true,
         doi: "10.1016/j.cell.2006.02.023",
-        mechanism: "Conjugated electrophilic motif predicted to covalently gate TRPA1 cysteines.",
+        mechanism: "Computational hypothesis: conjugated electrophilic motif predicted to covalently gate TRPA1 cysteines.",
       });
     }
     // 2) Short carboxylic acid -> ASIC / TRPV1 stinging
@@ -203,8 +208,9 @@ export function evaluateTrigeminalAndTemporal(opts: {
         sensation: "acidic, vinegar-like nasal sting",
         potency: Number((concUm / (concUm + 50)).toFixed(2)),
         provenance: "predicted",
+        isHypothesis: true,
         doi: "10.1093/chemse/22.4.447",
-        mechanism: "Low-MW carboxylic acid predicted to acidify nasal mucus and stimulate CN V fibres.",
+        mechanism: "Computational hypothesis: low-MW carboxylic acid predicted to acidify nasal mucus and stimulate CN V fibres.",
       });
     }
     // 3) o-Methoxyphenol (vanilloid) -> TRPV1 warmth
@@ -214,8 +220,9 @@ export function evaluateTrigeminalAndTemporal(opts: {
         sensation: "warm, clove-like spicy tingle",
         potency: Number((concUm / (concUm + 60)).toFixed(2)),
         provenance: "predicted",
+        isHypothesis: true,
         doi: "10.1093/chemse/22.4.447",
-        mechanism: "o-Methoxyphenol (vanilloid) motif predicted to engage somatosensory TRPV1/TRPA1.",
+        mechanism: "Computational hypothesis: o-methoxyphenol (vanilloid) motif predicted to engage somatosensory TRPV1/TRPA1.",
       });
     }
     // 4) p-Menthane alcohol / cyclic terpene ether -> TRPM8 cooling
@@ -225,8 +232,9 @@ export function evaluateTrigeminalAndTemporal(opts: {
         sensation: "cooling minty freshness",
         potency: Number((concUm / (concUm + 10)).toFixed(2)),
         provenance: "predicted",
+        isHypothesis: true,
         doi: "10.1016/s0092-8674(02)00652-9",
-        mechanism: "Menthol-like p-menthane scaffold predicted to gate cold receptor TRPM8.",
+        mechanism: "Computational hypothesis: menthol-like p-menthane scaffold predicted to gate cold receptor TRPM8.",
       });
     }
   }
@@ -268,6 +276,9 @@ export function evaluateTrigeminalAndTemporal(opts: {
       peakSec,
       habituationHalfLifeSec,
       adaptationRegime,
+      isComputationalHypothesis: true,
+      validationNote:
+        "Computational hypothesis: continuous adaptation time constants and motif-inferred CN V potencies require compound-specific human time–intensity and anosmic intranasal lateralization validation.",
       note,
     },
   };

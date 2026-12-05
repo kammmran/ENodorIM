@@ -52,6 +52,7 @@ export function loadPredictBundle(): Promise<PredictBundle> {
 export interface Prediction {
   smiles: string;
   inchikey: string | null;
+  fingerprint: Uint8Array;
   receptors: ReceptorPrediction[];
   /** Per-receptor logistic regression scores, where a model exists. */
   learned: LearnedPrediction[];
@@ -115,6 +116,7 @@ export function predict(b: PredictBundle, smiles: string, fingerprint: Uint8Arra
   return {
     smiles,
     inchikey,
+    fingerprint,
     learned,
     learnedByReceptor: byReceptor(learned),
     receptors: predictReceptors(rn),

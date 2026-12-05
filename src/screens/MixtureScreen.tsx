@@ -8,8 +8,10 @@ import {
   blendDescriptors,
   combineReceptors,
   componentDrive,
+  computeTemporalMixtureTrajectory,
   mixtureStimulus,
   normaliseFractions,
+  type ComponentVolatilityMeta,
   type MixtureComponent,
   type MixtureReceptor,
 } from "../model/mixture";
@@ -53,6 +55,27 @@ export function MixtureScreen() {
   );
   const drives = useMemo(() => componentDrive(components, conc), [components, conc]);
   const descriptors = useMemo(() => blendDescriptors(components, drives), [components, drives]);
+
+  const temporalTrajectory = useMemo(() => {
+    if (components.length < 2) return [];
+    const metaById = new Map<string, ComponentVolatilityMeta>();
+    for (const c of components) {
+      if (c.stimulus.id === DRAWN_ID && drawn) {
+        metaById.set(DRAWN_ID, { smiles: drawn.smiles, mw: 155 });
+      } else {
+        const od = data.odorantIndex.get(c.stimulus.id);
+        if (od) {
+          metaById.set(od.id, {
+            vpPa: od.physics?.vp_pa ?? null,
+            mw: od.mw,
+            logKam: od.physics?.log_kam ?? null,
+            smiles: od.smiles,
+          });
+        }
+      }
+    }
+    return computeTemporalMixtureTrajectory({ components, conc, metaById });
+  }, [components, conc, data.odorantIndex, drawn]);
 
   // One hue per component, assigned in the order the components were added and
   // never cycled: the colour follows the component, so removing one does not
@@ -160,6 +183,14 @@ export function MixtureScreen() {
       parts: [
         { id: "r-carvone", fraction: 1 },
         { id: "guaiacol", fraction: 1 },
+      ],
+    },
+    {
+      label: "Octanal + vanillin",
+      note: "volatile citrus top-note evaporation vs persistent vanilla dry-down",
+      parts: [
+        { id: "octanal", fraction: 1 },
+        { id: "vanillin", fraction: 1 },
       ],
     },
   ];
@@ -323,6 +354,77 @@ export function MixtureScreen() {
                   <ShareButton path="/mixtures" state={{ logConc, mixture: parts, genotypes: profile.genotypes }} />
                 </div>
               </div>
+
+              {temporalTrajectory.length > 0 && (
+                <div className="panel">
+                  <div className="panel-title">
+                    <div>
+                      <h2>Dynamic temporal mixture evolution (0 s → 30 min)</h2>
+                      <span className="tiny muted">
+                        Couples 25 °C vapor-pressure evaporation, competitive OR re-equilibration, and CN I vs. CN V habituation
+                      </span>
+                    </div>
+                    <span
+                      className="prov prov-schematic"
+                      title="Computational hypothesis: combines vapor-pressure depletion, competitive receptor binding, and neural habituation scales pending headspace GC-MS and time-intensity panel validation"
+                    >
+                      Computational Hypothesis
+                    </span>
+                  </div>
+                  <div className="table-scroll">
+                    <table className="data">
+                      <thead>
+                        <tr>
+                          <th>Exposure / headspace epoch</th>
+                          <th>Perceptual drive balance</th>
+                          <th>Dominant odor notes</th>
+                          <th className="num">Suppressed ORs</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {temporalTrajectory.map((snap) => (
+                          <tr key={snap.timeSec}>
+                            <td>
+                              <strong>{snap.phaseLabel}</strong>
+                              <div className="tiny muted">{snap.phaseSubtitle}</div>
+                            </td>
+                            <td className="tiny">
+                              <span className="share-bar" aria-hidden>
+                                {snap.componentShares.map((cs) => (
+                                  <span
+                                    key={cs.id}
+                                    style={{
+                                      width: `${cs.perceptualDriveShare * 100}%`,
+                                      background: colors.byId.get(cs.id) ?? pal.muted,
+                                    }}
+                                  />
+                                ))}
+                              </span>
+                              {snap.componentShares.map((cs, idx) => (
+                                <span key={cs.id} style={{ whiteSpace: "nowrap" }}>
+                                  {idx > 0 && " · "}
+                                  <Swatch color={colors.byId.get(cs.id) ?? pal.muted} />
+                                  {cs.label} <strong>{Math.round(cs.perceptualDriveShare * 100)}%</strong>{" "}
+                                  <span className="muted">({cs.volatilityNote})</span>
+                                </span>
+                              ))}
+                            </td>
+                            <td className="tiny">
+                              {snap.topDescriptors.length > 0
+                                ? snap.topDescriptors
+                                    .slice(0, 4)
+                                    .map((d) => d.label)
+                                    .join(", ")
+                                : "—"}
+                            </td>
+                            <td className="num">{snap.suppressedReceptorCount}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              )}
 
               <div className="panel">
                 <div className="panel-title">

@@ -23,8 +23,8 @@ propionic acid  [XBDQKXXYIPTUBI-UHFFFAOYSA-N]
    claim OR51E2: CONFIRMED agonist
 
 muscone (racemic)  [ALHUZKCOMYUFRB-UHFFFAOYSA-N]
-   other stereo form in M2OR: ALHUZKCOMYUFRB-HNNXBMFYSA-N  tested on 1, agonists: OR5AN1 (ec50, EC50 11.3 µM)
    other stereo form in M2OR: ALHUZKCOMYUFRB-OAHLLOKOSA-N  tested on 1, agonists: OR5AN1 (ec50, EC50 13.3 µM)
+   other stereo form in M2OR: ALHUZKCOMYUFRB-HNNXBMFYSA-N  tested on 1, agonists: OR5AN1 (ec50, EC50 11.3 µM)
    tested on 394 receptors, 3 agonists
      + OR1A1     secondaryScreening                                     10.1016/j.jsb.2007.04.013; 10.1523/jneurosci.3259-15.2016
      + OR5A2     ec50                EC50 5.62 µM                       10.1016/j.neuron.2013.10.021; 10.1093/chemse/bjaa007; 10.152
@@ -779,7 +779,7 @@ GENOTYPE CASES (alleles compared within one paper)
    OR10G4 × guaiacol (curated) [10.1038/nn.3598]: reference: agonist EC50 0.0398 µM; APT (2 aa): agonist EC50 0.02 µM; VLT (5 aa): agonist EC50 3.16 µM; ALI (8 aa): non_agonist
 
 PREDICTION INDEX (Phase 2 nearest-neighbour baseline)
-   hold-one-out over 142 molecules with enough ground truth: top-ranked prediction correct 61% of the time (n = 138); precision 0.48, recall 0.13 at score >= 0.5
+   hold-one-out over 142 molecules with enough ground truth: top-ranked prediction correct 62% of the time (n = 138); precision 0.48, recall 0.13 at score >= 0.5
    receptor reference set: 654 molecules, 1306 measured agonist pairs (median 4 receptors tested per molecule)
    descriptor reference set: 7135 molecules with expert odor labels
    fingerprints: 1947 KiB (2048-bit Morgan, radius 2, chirality on)

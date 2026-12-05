@@ -4,11 +4,17 @@ import type { InferenceArtifacts, ScientificBenchmark } from "../../data/inferen
 import type { GenotypeCase, Odorant, OdorantPairs, Receptor, StructureEntry } from "../../data/types";
 import { binaryEntropyBits, recommendExperiments } from "../activeLearning";
 import { buildCatalogEvidenceGraph } from "../evidenceGraph";
+import { byReceptor, scoreAll, type LearnedModel } from "../learned";
+import { computeTemporalMixtureTrajectory } from "../mixture";
+import { nearest, predictDescriptors, type PredictIndex } from "../predict";
+import { stimulusFromData } from "../stimulus";
 import { evaluateTrigeminalAndTemporal } from "../trigeminal";
 import {
   assessApplicabilityDomain,
   buildCalibratedOdorProfile,
   calibrateProbability,
+  canonicalSmilesPhysFeatures,
+  predictHumanPerception,
 } from "../uncertainty";
 
 const load = <T>(f: string): T =>
@@ -139,5 +145,99 @@ describe("Evidence graph, contradiction tracking & active learning", () => {
     expect(recs[0].rank).toBe(1);
     expect(recs.some((r) => r.target === "OR5A2")).toBe(true);
     expect(recs.some((r) => r.target === "OR5AN1")).toBe(true);
+  });
+});
+
+describe("ENodorIM 2.0 conformal usefulness, external validation, perception engine & temporal mixtures", () => {
+  it("exports conformal set-size quantiles, class-conditional coverage, and 4 scaffold families", () => {
+    const cal = sb.odor_prediction.calibration;
+    expect(cal.conformal_median_set_size).toBeGreaterThan(0);
+    expect(cal.conformal_iqr_set_size?.length).toBe(2);
+    expect((cal.class_conditional_coverage ?? []).length).toBe(12);
+    expect((cal.scaffold_family_breakdown ?? []).length).toBe(4);
+  });
+
+  it("reports zero-leakage external validation across Dravnieks 1985, Wakayama 2019, Keller 2012, and Arshamian 2022", () => {
+    expect(sb.external_validation).toBeDefined();
+    const drav = sb.external_validation!.descriptor_panels.find((p) => p.id === "dravnieks_1985")!;
+    expect(drav.auroc).toBeGreaterThan(0.65);
+    expect(drav.top3_hit_rate).toBeGreaterThan(0.8);
+
+    const wakNovel = sb.external_validation!.psychophysical_cohorts.find((c) => c.id === "wakayama_2019_novel")!;
+    expect(wakNovel.n_novel_skeletons).toBeGreaterThan(150);
+    expect(wakNovel.spearman_rho).toBeGreaterThan(0.25);
+
+    const arsh = sb.external_validation!.psychophysical_cohorts.find((c) => c.id === "arshamian_2022_global")!;
+    expect(arsh.spearman_rho).toBeGreaterThan(0.6);
+  });
+
+  it("predicts continuous human pleasantness, intensity, SD, and 90% conformal intervals from packed Morgan fingerprints", () => {
+    const pIndex = load<PredictIndex>("predict_index.json");
+    const pModel = load<LearnedModel>("predict_model.json");
+    const fpBin = new Uint8Array(readFileSync(new URL("../../../data/processed/predict_fp.bin", import.meta.url)));
+    const nb = pIndex.fingerprint.n_bytes;
+
+    const scoreMol = (inchikeyPrefix: string) => {
+      const idx = pIndex.descriptors.molecules.findIndex((m) => m.inchikey.startsWith(inchikeyPrefix));
+      expect(idx).toBeGreaterThanOrEqual(0);
+      const mol = pIndex.descriptors.molecules[idx];
+      const off = (pIndex.descriptors.offset + idx) * nb;
+      const fp = fpBin.slice(off, off + nb);
+      const learned = byReceptor(scoreAll(pModel, fp));
+      const dn = nearest(fp, fpBin, pIndex.descriptors.molecules, pIndex.descriptors.offset, nb, {
+        k: 25,
+        exclude: mol.inchikey,
+      });
+      return predictHumanPerception({
+        smiles: mol.smiles,
+        fingerprint: fp,
+        learnedByReceptor: learned,
+        descriptors: predictDescriptors(dn),
+        model: inf.human_perception_model!,
+      });
+    };
+
+    // Vanillin (MWOOGOJBHIARFG) vs Isovaleric acid (GWYFCOCPABKNJV)
+    const vanillinPercept = scoreMol("MWOOGOJBHIARFG");
+    const isovalericPercept = scoreMol("GWYFCOCPABKNJV");
+
+    expect(vanillinPercept.pleasantness).toBeGreaterThan(isovalericPercept.pleasantness + 10);
+    expect(vanillinPercept.pleasantnessCi90[0]).toBeLessThanOrEqual(vanillinPercept.pleasantness);
+    expect(vanillinPercept.pleasantnessCi90[1]).toBeGreaterThanOrEqual(vanillinPercept.pleasantness);
+    expect(vanillinPercept.intensityCi90[0]).toBeLessThanOrEqual(vanillinPercept.intensity);
+    expect(vanillinPercept.intensityCi90[1]).toBeGreaterThanOrEqual(vanillinPercept.intensity);
+    expect(canonicalSmilesPhysFeatures("COc1cc(C=O)ccc1O", new Uint8Array(nb)).length).toBe(12);
+  });
+
+  it("models dynamic temporal mixture shift from volatile top notes (0 s) to low-VP base notes (30 min) with hypothesis tags", () => {
+    const oct = odorants.find((o) => o.id === "octanal")!;
+    const van = odorants.find((o) => o.id === "vanillin")!;
+    const octStim = stimulusFromData(oct, pairs.find((p) => p.odorant === "octanal"));
+    const vanStim = stimulusFromData(van, pairs.find((p) => p.odorant === "vanillin"));
+
+    const metaById = new Map([
+      ["octanal", { vpPa: oct.physics?.vp_pa ?? 157, mw: oct.mw, logKam: oct.physics?.log_kam, smiles: oct.smiles }],
+      ["vanillin", { vpPa: van.physics?.vp_pa ?? 0.0157, mw: van.mw, logKam: van.physics?.log_kam, smiles: van.smiles }],
+    ]);
+
+    const traj = computeTemporalMixtureTrajectory({
+      components: [
+        { stimulus: octStim, fraction: 1 },
+        { stimulus: vanStim, fraction: 1 },
+      ],
+      conc: 1e-4,
+      metaById,
+    });
+
+    expect(traj.length).toBe(4);
+    expect(traj[0].hypothesisStatus).toBe("computational_hypothesis");
+    const van0 = traj[0].componentShares.find((c) => c.id === "vanillin")!.perceptualDriveShare;
+    const van30m = traj[3].componentShares.find((c) => c.id === "vanillin")!.perceptualDriveShare;
+    expect(van30m).toBeGreaterThan(van0);
+
+    // Check explicit hypothesis flag on motif-based CN V prediction
+    const motifTrig = evaluateTrigeminalAndTemporal({ smiles: "C=CC=O" });
+    expect(motifTrig.channels[0].isHypothesis).toBe(true);
+    expect(motifTrig.temporalDynamics.isComputationalHypothesis).toBe(true);
   });
 });

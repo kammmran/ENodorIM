@@ -27,6 +27,7 @@ import type { PairRecord } from "../data/types";
 
 import { dataState, evidenceTier } from "./evidence";
 import type { ResponseModel, Stimulus } from "./stimulus";
+import { evaluateTrigeminalAndTemporal } from "./trigeminal";
 
 export interface MixtureComponent {
   stimulus: Stimulus;
@@ -335,4 +336,141 @@ export function componentDrive(components: MixtureComponent[], conc: number): Ma
     }
   }
   return out;
+}
+
+export interface ComponentVolatilityMeta {
+  vpPa?: number | null;
+  mw?: number | null;
+  logKam?: number | null;
+  smiles?: string | null;
+}
+
+export interface TemporalMixtureSnapshot {
+  timeSec: number;
+  phaseLabel: string;
+  phaseSubtitle: string;
+  effectiveTotalConc: number;
+  componentShares: {
+    id: string;
+    label: string;
+    headspaceRetention: number;
+    neuralHabituation: number;
+    perceptualDriveShare: number;
+    volatilityNote: "top" | "heart" | "base";
+  }[];
+  dominantComponent: string | null;
+  topDescriptors: DescriptorShare[];
+  suppressedReceptorCount: number;
+  hypothesisStatus: "computational_hypothesis";
+}
+
+/**
+ * Dynamic temporal mixture perception across 4 canonical exposure/evaporation epochs:
+ *   0 s (Initial Sniff / Top Notes) -> 30 s (Adapted Sniff) -> 5 min (Heart Phase) -> 30 min (Dry-Down / Base Notes).
+ * Couples 25 °C vapor-pressure headspace depletion, competitive OR re-equilibration (including release from
+ * volatile competitive antagonists), and differential CN I vs. CN V sensory habituation.
+ */
+export function computeTemporalMixtureTrajectory(opts: {
+  components: MixtureComponent[];
+  conc: number;
+  metaById?: Map<string, ComponentVolatilityMeta>;
+}): TemporalMixtureSnapshot[] {
+  const { components, conc, metaById } = opts;
+  const parts = normaliseFractions(components);
+  if (parts.length === 0) return [];
+
+  const compKinetic = parts.map((c) => {
+    const meta = metaById?.get(c.stimulus.id);
+    const mw = meta?.mw ?? 150;
+    // Estimate 25 °C vapor pressure (Pa) from experimental/Mayhew physics or MW fallback
+    const vpPa =
+      meta?.vpPa != null && meta.vpPa > 0 ? meta.vpPa : Math.max(0.0005, 10 ** (4.8 - 0.026 * mw));
+    const volatilityNote: "top" | "heart" | "base" = vpPa >= 80 ? "top" : vpPa >= 2.5 ? "heart" : "base";
+    // Blotter/headspace evaporative half-life (s): fast (~240–600 s) for high-VP top notes, hours for low-VP musks/vanilloids
+    const evapHalfLifeSec = Math.max(180, Math.min(36000, 1800 / Math.pow(Math.max(0.001, vpPa) / 10, 0.38)));
+    const trig = evaluateTrigeminalAndTemporal({
+      odorantId: c.stimulus.id,
+      smiles: meta?.smiles ?? c.stimulus.smiles,
+      concMolar: conc * c.fraction,
+      logKam: meta?.logKam ?? null,
+      mw,
+    });
+    const tonicFloor = trig.hasTrigeminal ? 0.55 : 0.28;
+    return {
+      comp: c,
+      vpPa,
+      volatilityNote,
+      evapHalfLifeSec,
+      habHalfLifeSec: trig.temporalDynamics.habituationHalfLifeSec,
+      tonicFloor,
+    };
+  });
+
+  const EPOCHS: { timeSec: number; phaseLabel: string; phaseSubtitle: string; continuousSniffSec: number }[] = [
+    { timeSec: 0, phaseLabel: "0 s · Initial sniff", phaseSubtitle: "Peak volatile headspace & unadapted ORs", continuousSniffSec: 0 },
+    { timeSec: 30, phaseLabel: "30 s · Continuous exposure", phaseSubtitle: "Rapid CN I OSN adaptation vs. CN V persistence", continuousSniffSec: 30 },
+    { timeSec: 300, phaseLabel: "5 min · Heart phase", phaseSubtitle: "High-VP top notes deplete; competitive balance shifts", continuousSniffSec: 15 },
+    { timeSec: 1800, phaseLabel: "30 min · Dry-down", phaseSubtitle: "Low-volatility base notes & slow-offrate ligands dominate", continuousSniffSec: 10 },
+  ];
+
+  return EPOCHS.map((ep) => {
+    const evolvedRaw = compKinetic.map((ck) => {
+      const retention = ep.timeSec === 0 ? 1 : Math.pow(0.5, ep.timeSec / ck.evapHalfLifeSec);
+      const habituation =
+        ep.continuousSniffSec === 0
+          ? 1
+          : ck.tonicFloor + (1 - ck.tonicFloor) * Math.pow(0.5, ep.continuousSniffSec / ck.habHalfLifeSec);
+      return {
+        ...ck,
+        retention,
+        habituation,
+        remConcFrac: ck.comp.fraction * retention,
+      };
+    });
+
+    const sumRem = evolvedRaw.reduce((s, x) => s + x.remConcFrac, 0);
+    const effectiveTotalConc = conc * sumRem;
+    const evolvedComponents: MixtureComponent[] = evolvedRaw.map((x) => ({
+      stimulus: x.comp.stimulus,
+      fraction: sumRem > 0 ? x.remConcFrac / sumRem : 0,
+    }));
+
+    const recCombined = combineReceptors(evolvedComponents);
+    const rawDrives = componentDrive(evolvedComponents, Math.max(1e-12, effectiveTotalConc));
+    const weightedDrives = new Map<string, number>();
+    let driveSum = 0;
+    for (const x of evolvedRaw) {
+      // Combine competitive OR drive (or fallback remaining fraction when unprofiled) with neural habituation
+      const baseDrive = rawDrives.get(x.comp.stimulus.id) ?? 0;
+      const d = (baseDrive > 0 ? baseDrive : x.remConcFrac) * x.habituation;
+      weightedDrives.set(x.comp.stimulus.id, d);
+      driveSum += d;
+    }
+
+    const componentShares = evolvedRaw
+      .map((x) => ({
+        id: x.comp.stimulus.id,
+        label: x.comp.stimulus.label,
+        headspaceRetention: Number(x.retention.toFixed(3)),
+        neuralHabituation: Number(x.habituation.toFixed(3)),
+        perceptualDriveShare: driveSum > 0 ? Number(((weightedDrives.get(x.comp.stimulus.id) ?? 0) / driveSum).toFixed(3)) : 0,
+        volatilityNote: x.volatilityNote,
+      }))
+      .sort((a, b) => b.perceptualDriveShare - a.perceptualDriveShare);
+
+    const topDescriptors = blendDescriptors(evolvedComponents, weightedDrives).slice(0, 5);
+    const suppressedReceptorCount = recCombined.filter((r) => antagonistSuppression(r, Math.max(1e-12, effectiveTotalConc)) >= 0.1).length;
+
+    return {
+      timeSec: ep.timeSec,
+      phaseLabel: ep.phaseLabel,
+      phaseSubtitle: ep.phaseSubtitle,
+      effectiveTotalConc,
+      componentShares,
+      dominantComponent: componentShares[0]?.label ?? null,
+      topDescriptors,
+      suppressedReceptorCount,
+      hypothesisStatus: "computational_hypothesis",
+    };
+  });
 }

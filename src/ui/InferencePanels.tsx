@@ -5,6 +5,7 @@ import type { ChemosensorySubsystemReport } from "../model/trigeminal";
 import type {
   CalibratedDescriptor,
   DomainAssessment,
+  HumanPerceptionPrediction,
   ReceptorPerceptionAssoc,
 } from "../model/uncertainty";
 import { go } from "../state/router";
@@ -139,7 +140,70 @@ export function CalibratedConfidenceCard({
   );
 }
 
+export function HumanPerceptionCard({ perception }: { perception: HumanPerceptionPrediction | null }) {
+  if (!perception) return null;
+  return (
+    <div style={{ marginTop: 16, paddingTop: 14, borderTop: "1px solid var(--line)" }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap", marginBottom: 8 }}>
+        <div>
+          <span className="eyebrow">Quantitative human psychophysical prediction</span>
+          <div className="tiny muted">
+            Multi-modal ridge model (volatility basis + 31 M2OR OR heads + 30 odor basis + 256 Morgan bits) trained on Keller &amp; Vosshall 2016 (
+            <Cite doi="10.1186/s12868-016-0287-2" />, n = 478) · exact finite-sample 90% split-conformal intervals
+          </div>
+        </div>
+        <Prov kind="predicted" />
+      </div>
+
+      <div className="smell-facts-strip" style={{ marginTop: 4 }}>
+        <div className="smell-fact">
+          <span className="eyebrow">Predicted pleasantness (0–100)</span>
+          <strong>
+            {perception.pleasantness.toFixed(0)} / 100{" "}
+            <span className="tiny muted" style={{ fontWeight: 400 }}>
+              ({perception.valenceLabel})
+            </span>
+          </strong>
+          <div className="bars" style={{ marginTop: 4, marginBottom: 4 }}>
+            <div className="row" style={{ gridTemplateColumns: "1fr" }}>
+              <span className="bar">
+                <span style={{ width: `${perception.pleasantness}%`, background: "var(--accent)" }} />
+              </span>
+            </div>
+          </div>
+          <span className="tiny muted">
+            90% conformal interval: <strong>[{perception.pleasantnessCi90[0].toFixed(0)}, {perception.pleasantnessCi90[1].toFixed(0)}]</strong> ·
+            Inter-individual SD: ±{perception.pleasantnessPopulationSd.toFixed(1)}
+          </span>
+        </div>
+
+        <div className="smell-fact">
+          <span className="eyebrow">Predicted intensity (0–100)</span>
+          <strong>
+            {perception.intensity.toFixed(0)} / 100{" "}
+            <span className="tiny muted" style={{ fontWeight: 400 }}>
+              ({perception.intensityLabel})
+            </span>
+          </strong>
+          <div className="bars" style={{ marginTop: 4, marginBottom: 4 }}>
+            <div className="row" style={{ gridTemplateColumns: "1fr" }}>
+              <span className="bar">
+                <span style={{ width: `${perception.intensity}%`, background: "var(--series-1)" }} />
+              </span>
+            </div>
+          </div>
+          <span className="tiny muted">
+            90% conformal interval: <strong>[{perception.intensityCi90[0].toFixed(0)}, {perception.intensityCi90[1].toFixed(0)}]</strong> ·
+            Inter-individual SD: ±{perception.intensityPopulationSd.toFixed(1)}
+          </span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export function TrigeminalAndTemporalCard({ report }: { report: ChemosensorySubsystemReport }) {
+  const anyMeasuredTrig = report.hasTrigeminal && report.channels.some((c) => !c.isHypothesis && c.provenance === "measured");
   return (
     <section className="panel" aria-label="Trigeminal chemosensation and temporal perception">
       <div className="panel-title">
@@ -149,7 +213,15 @@ export function TrigeminalAndTemporalCard({ report }: { report: ChemosensorySubs
             Separate somatosensory ion-channel subsystem (TRPM8, TRPA1, TRPV1, ASIC) vs. CN I olfactory GPCRs
           </span>
         </div>
-        <Prov kind={report.hasTrigeminal ? report.channels[0].provenance : "schematic"} />
+        <div style={{ display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap" }}>
+          {anyMeasuredTrig && <Prov kind="measured" />}
+          <span
+            className="prov prov-schematic"
+            title={report.temporalDynamics.validationNote}
+          >
+            Computational Hypothesis
+          </span>
+        </div>
       </div>
 
       <p className="small" style={{ marginBottom: 10 }}>
@@ -160,9 +232,15 @@ export function TrigeminalAndTemporalCard({ report }: { report: ChemosensorySubs
         <div className="smell-facts-strip" style={{ marginTop: 0, marginBottom: 12 }}>
           {report.channels.map((ch) => (
             <div key={ch.channel} className="smell-fact">
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 6 }}>
                 <span className="eyebrow">{ch.channel.replace("_", " / ")}</span>
-                <Prov kind={ch.provenance} />
+                {ch.isHypothesis ? (
+                  <span className="prov prov-schematic" title="Motif-inferred somatosensory hypothesis">
+                    Hypothesis
+                  </span>
+                ) : (
+                  <Prov kind={ch.provenance} />
+                )}
               </div>
               <strong style={{ textTransform: "capitalize" }}>{ch.sensation}</strong>
               <span className="tiny muted">
@@ -175,17 +253,17 @@ export function TrigeminalAndTemporalCard({ report }: { report: ChemosensorySubs
 
       <div className="smell-facts-strip" style={{ marginTop: 0 }}>
         <div className="smell-fact">
-          <span className="eyebrow">Perceptual onset</span>
+          <span className="eyebrow">Perceptual onset (hypothesis)</span>
           <strong>~{report.temporalDynamics.onsetMs} ms</strong>
           <span className="tiny muted">Mucosal sorption + OSN latency</span>
         </div>
         <div className="smell-fact">
-          <span className="eyebrow">Peak intensity</span>
+          <span className="eyebrow">Peak intensity (hypothesis)</span>
           <strong>~{report.temporalDynamics.peakSec} s</strong>
           <span className="tiny muted">First-sniff cortical peak</span>
         </div>
         <div className="smell-fact">
-          <span className="eyebrow">Habituation half-life</span>
+          <span className="eyebrow">Habituation half-life (hypothesis)</span>
           <strong>t½ ~{report.temporalDynamics.habituationHalfLifeSec} s</strong>
           <span className="tiny muted">
             {report.temporalDynamics.adaptationRegime === "slow_trigeminal_coactivation"
@@ -195,7 +273,7 @@ export function TrigeminalAndTemporalCard({ report }: { report: ChemosensorySubs
         </div>
       </div>
       <p className="tiny muted" style={{ marginTop: 8, marginBottom: 0 }}>
-        {report.temporalDynamics.note}
+        {report.temporalDynamics.note} <em>{report.temporalDynamics.validationNote}</em>
       </p>
     </section>
   );

@@ -409,10 +409,10 @@ def load_keller_2012() -> dict[int, dict]:
             descriptors=desc,
         )
 
-    # Intensity (0-7 -> 0-100) and Pleasantness (1-7 -> 0-100) stimuli; pick highest concentration per CID
+    # Intensity (0-7 -> 0-100) and Pleasantness (1-7 -> 0-100) stimuli; pick "high" concentration per CID
     ip_stim = stim[stim["stimulus"].str.startswith("IP", na=False)].copy()
-    ip_stim["conc_num"] = pd.to_numeric(ip_stim["concentration"], errors="coerce").fillna(0.0)
-    high_ip = ip_stim.sort_values("conc_num").groupby("CID").tail(1)
+    ip_stim["conc_rank"] = (ip_stim["concentration"].astype(str).str.lower() == "high").astype(int)
+    high_ip = ip_stim.sort_values("conc_rank").groupby("CID").tail(1)
     int_means = b3.groupby("stimulus")["intensity"].mean()
     int_n = b3.groupby("stimulus")["subject"].nunique()
     pleas_means = b4.groupby("stimulus")["pleasantness"].mean()

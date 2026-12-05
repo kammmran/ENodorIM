@@ -1,6 +1,7 @@
 import type {
   ApplicabilityDomainSpec,
   CalibrationSpec,
+  HumanPerceptionModelSpec,
   ReceptorPerceptionAssoc,
 } from "../model/uncertainty";
 
@@ -38,6 +39,7 @@ export interface InferenceArtifacts {
     mechanism: string;
   }[];
   receptor_perception: ReceptorPerceptionAssoc[];
+  human_perception_model?: HumanPerceptionModelSpec;
   odor_space: {
     method: string;
     explained_variance_ratio: number[];
@@ -67,7 +69,71 @@ export interface ScientificBenchmark {
       conformal_target_coverage: number;
       conformal_empirical_coverage: number;
       conformal_mean_set_size: number;
+      conformal_median_set_size?: number;
+      conformal_iqr_set_size?: [number, number];
+      conformal_p90_set_size?: number;
+      compact_set_le5_share?: number;
+      class_conditional_coverage?: {
+        descriptor: string;
+        n_heldout_positives: number;
+        scaffold_auroc: number;
+        set_coverage_90: number;
+        class_in_set_recall_90: number;
+        mean_set_size: number;
+      }[];
+      scaffold_family_breakdown?: {
+        family: string;
+        label: string;
+        n_molecules: number;
+        n_unique_scaffolds: number;
+        scaffold_auroc: number | null;
+        top3_hit_rate: number;
+        conformal_90_coverage: number;
+        mean_set_size: number;
+      }[];
     };
+  };
+  human_perception?: {
+    cohort: string;
+    doi: string;
+    targets: Record<
+      string,
+      {
+        n_molecules: number;
+        pearson_r: number;
+        spearman_rho: number;
+        p_two_sided: number;
+        mae: number;
+        rmse: number;
+        q_hat_90: number;
+        conformal_90_coverage: number;
+      }
+    >;
+  };
+  external_validation?: {
+    note: string;
+    descriptor_panels: {
+      id: string;
+      cohort: string;
+      doi: string;
+      n_molecules: number;
+      n_dimensions: number;
+      auroc: number;
+      top3_hit_rate: number;
+      spearman_rho: number;
+      p_two_sided: number;
+    }[];
+    psychophysical_cohorts: {
+      id: string;
+      cohort: string;
+      doi: string;
+      target: string;
+      n_molecules: number;
+      n_novel_skeletons: number;
+      spearman_rho: number;
+      p_two_sided: number;
+      mae: number | null;
+    }[];
   };
   receptor_prediction: {
     n_molecules: number;

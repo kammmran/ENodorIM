@@ -20,7 +20,7 @@ import { simulate } from "../model/simulation";
 import { formatPpm } from "../model/sorption";
 import { genotypeCasesFor } from "../model/stimulus";
 import { evaluateTrigeminalAndTemporal } from "../model/trigeminal";
-import { assessApplicabilityDomain, buildCalibratedOdorProfile } from "../model/uncertainty";
+import { assessApplicabilityDomain, buildCalibratedOdorProfile, predictHumanPerception } from "../model/uncertainty";
 import { useStimulus } from "../data/useOdorant";
 import { go } from "../state/router";
 import { useStore } from "../state/store";
@@ -32,6 +32,7 @@ import {
   CalibratedConfidenceCard,
   DomainBadge,
   EvidenceGraphAndContradictionsCard,
+  HumanPerceptionCard,
   ReceptorExplainabilityCard,
   TrigeminalAndTemporalCard,
 } from "../ui/InferencePanels";
@@ -369,6 +370,17 @@ export function SmellScreen({ initialMode = "catalog" }: { initialMode?: "catalo
           }),
     [sourceMode, catalogOdorant, phys, smilesInput, logConc],
   );
+
+  const humanPerception = useMemo(() => {
+    if (sourceMode !== "custom" || !prediction?.fingerprint || !infArt?.human_perception_model) return null;
+    return predictHumanPerception({
+      smiles: prediction.smiles,
+      fingerprint: prediction.fingerprint,
+      learnedByReceptor: prediction.learnedByReceptor,
+      descriptors: prediction.descriptors,
+      model: infArt.human_perception_model,
+    });
+  }, [sourceMode, prediction, infArt]);
 
   const catalogEvidenceGraph = useMemo(() => {
     if (sourceMode !== "catalog") return null;
@@ -955,6 +967,7 @@ export function SmellScreen({ initialMode = "catalog" }: { initialMode?: "catalo
                 {prediction && status.kind === "ready" && (
                   <>
                     <CalibratedConfidenceCard calibrated={calibratedProfile} domain={domainAssessment} />
+                    <HumanPerceptionCard perception={humanPerception} />
 
                     {/* Exact recorded expert odor labels if in the 6-atlas library */}
                     {prediction.exactDescriptorMatch && (

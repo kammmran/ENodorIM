@@ -61,7 +61,16 @@ export function BenchmarkScreen() {
             and finite-sample split-conformal sets achieve{" "}
             <strong>{(sci.odor_prediction.calibration.conformal_empirical_coverage * 100).toFixed(1)}%</strong> empirical
             coverage on held-out scaffolds at the {(sci.odor_prediction.calibration.conformal_target_coverage * 100).toFixed(0)}%
-            target.
+            target (mean set size <strong>{sci.odor_prediction.calibration.conformal_mean_set_size.toFixed(2)}</strong>
+            {sci.odor_prediction.calibration.conformal_median_set_size != null && (
+              <>
+                , median <strong>{sci.odor_prediction.calibration.conformal_median_set_size.toFixed(1)}</strong>, IQR [
+                {sci.odor_prediction.calibration.conformal_iqr_set_size?.[0].toFixed(1)},{" "}
+                {sci.odor_prediction.calibration.conformal_iqr_set_size?.[1].toFixed(1)}], 90th percentile{" "}
+                {sci.odor_prediction.calibration.conformal_p90_set_size?.toFixed(1)} of 30 classes
+              </>
+            )}
+            ).
           </p>
           <table className="data">
             <thead>
@@ -101,7 +110,180 @@ export function BenchmarkScreen() {
             </tbody>
           </table>
 
-          <h2>2. Multi-task shared representation vs. single-task OR models (Random vs. Scaffold)</h2>
+          {sci.odor_prediction.calibration.scaffold_family_breakdown && (
+            <>
+              <h3>Performance across chemical scaffold families (Bemis–Murcko OOF)</h3>
+              <table className="data">
+                <thead>
+                  <tr>
+                    <th>Chemical scaffold family</th>
+                    <th className="num">Molecules</th>
+                    <th className="num">Unique scaffolds</th>
+                    <th className="num">Scaffold AUROC</th>
+                    <th className="num">Top-3 hit rate</th>
+                    <th className="num">90% Conformal cov.</th>
+                    <th className="num">Mean set size</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {sci.odor_prediction.calibration.scaffold_family_breakdown.map((sf) => (
+                    <tr key={sf.family}>
+                      <td>
+                        <strong>{sf.label}</strong>
+                      </td>
+                      <td className="num">{sf.n_molecules.toLocaleString()}</td>
+                      <td className="num">{sf.n_unique_scaffolds.toLocaleString()}</td>
+                      <td className="num">{sf.scaffold_auroc != null ? f3(sf.scaffold_auroc) : "–"}</td>
+                      <td className="num">{(sf.top3_hit_rate * 100).toFixed(1)}%</td>
+                      <td className="num">{(sf.conformal_90_coverage * 100).toFixed(1)}%</td>
+                      <td className="num">{sf.mean_set_size.toFixed(2)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </>
+          )}
+
+          {sci.odor_prediction.calibration.class_conditional_coverage && (
+            <details className="more" style={{ marginTop: 10 }}>
+              <summary>Class-conditional 90% conformal coverage across top 12 odor descriptors</summary>
+              <div className="body" style={{ maxWidth: "none", paddingTop: 8 }}>
+                <table className="data">
+                  <thead>
+                    <tr>
+                      <th>Odor class</th>
+                      <th className="num">Held-out positives</th>
+                      <th className="num">Scaffold AUROC</th>
+                      <th className="num">90% Set validity</th>
+                      <th className="num">Class-in-set recall</th>
+                      <th className="num">Mean set size</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {sci.odor_prediction.calibration.class_conditional_coverage.map((cc) => (
+                      <tr key={cc.descriptor}>
+                        <td style={{ textTransform: "capitalize" }}>
+                          <strong>{cc.descriptor}</strong>
+                        </td>
+                        <td className="num">{cc.n_heldout_positives.toLocaleString()}</td>
+                        <td className="num">{f3(cc.scaffold_auroc)}</td>
+                        <td className="num">{(cc.set_coverage_90 * 100).toFixed(1)}%</td>
+                        <td className="num">{(cc.class_in_set_recall_90 * 100).toFixed(1)}%</td>
+                        <td className="num">{cc.mean_set_size.toFixed(2)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </details>
+          )}
+
+          {sci.external_validation && (
+            <>
+              <h2>2. Independent external validation across untouched human psychophysical cohorts</h2>
+              <p className="small muted">{sci.external_validation.note}</p>
+              <table className="data">
+                <thead>
+                  <tr>
+                    <th>External human descriptor panel</th>
+                    <th className="num">Molecules</th>
+                    <th className="num">Dimensions</th>
+                    <th className="num">AUROC</th>
+                    <th className="num">Top-3 hit rate</th>
+                    <th className="num">Spearman ρ</th>
+                    <th className="num">Two-sided P</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {sci.external_validation.descriptor_panels.map((dp) => (
+                    <tr key={dp.id}>
+                      <td>
+                        <strong>{dp.cohort}</strong>
+                      </td>
+                      <td className="num">{dp.n_molecules}</td>
+                      <td className="num">{dp.n_dimensions}</td>
+                      <td className="num">{f3(dp.auroc)}</td>
+                      <td className="num">{(dp.top3_hit_rate * 100).toFixed(1)}%</td>
+                      <td className="num">
+                        <strong>{f3(dp.spearman_rho)}</strong>
+                      </td>
+                      <td className="num mono tiny">{dp.p_two_sided.toExponential(2)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+
+              <table className="data" style={{ marginTop: 12 }}>
+                <thead>
+                  <tr>
+                    <th>External psychophysical cohort</th>
+                    <th>Perceptual target</th>
+                    <th className="num">Molecules (novel)</th>
+                    <th className="num">Spearman ρ</th>
+                    <th className="num">Two-sided P</th>
+                    <th className="num">MAE (0–100)</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {sci.external_validation.psychophysical_cohorts.map((pc) => (
+                    <tr key={pc.id}>
+                      <td>
+                        <strong>{pc.cohort}</strong>
+                      </td>
+                      <td>{pc.target}</td>
+                      <td className="num">
+                        {pc.n_molecules} ({pc.n_novel_skeletons})
+                      </td>
+                      <td className="num">
+                        <strong>{f3(pc.spearman_rho)}</strong>
+                      </td>
+                      <td className="num mono tiny">{pc.p_two_sided.toExponential(2)}</td>
+                      <td className="num">{pc.mae != null ? pc.mae.toFixed(2) : "rank / Imax"}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </>
+          )}
+
+          {sci.human_perception && (
+            <>
+              <h2>3. Quantitative human perception engine (Bemis–Murcko Scaffold CV)</h2>
+              <p className="small muted">{sci.human_perception.cohort}</p>
+              <table className="data">
+                <thead>
+                  <tr>
+                    <th>Psychophysical outcome (0–100 scale)</th>
+                    <th className="num">Pearson r</th>
+                    <th className="num">Spearman ρ</th>
+                    <th className="num">Two-sided P</th>
+                    <th className="num">MAE</th>
+                    <th className="num">90% Interval ±q̂</th>
+                    <th className="num">Empirical 90% cov.</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {Object.entries(sci.human_perception.targets).map(([k, v]) => (
+                    <tr key={k}>
+                      <td>
+                        <strong>{k.replace("_sd", " inter-individual SD").replace(/^./, (c) => c.toUpperCase())}</strong>
+                      </td>
+                      <td className="num">{f3(v.pearson_r)}</td>
+                      <td className="num">
+                        <strong>{f3(v.spearman_rho)}</strong>
+                      </td>
+                      <td className="num mono tiny">{v.p_two_sided.toExponential(2)}</td>
+                      <td className="num">{v.mae.toFixed(2)}</td>
+                      <td className="num">±{v.q_hat_90.toFixed(1)}</td>
+                      <td className="num">{(v.conformal_90_coverage * 100).toFixed(1)}%</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </>
+          )}
+
+          <h2>4. Multi-task shared representation vs. single-task OR models (Random vs. Scaffold)</h2>
           <p>
             Evaluated on {sci.receptor_prediction.n_molecules} M2OR ligands across{" "}
             {sci.receptor_prediction.scaffold_split.n_receptors_scored} human ORs, refitting SVD shared representations and bit
@@ -137,7 +319,7 @@ export function BenchmarkScreen() {
             </tbody>
           </table>
 
-          <h2>3–5. Generalization by Applicability Domain, Genotypes &amp; Mixture Antagonism</h2>
+          <h2>5. Generalization by Applicability Domain, Genotypes &amp; Mixture Antagonism</h2>
           <table className="data">
             <thead>
               <tr>
